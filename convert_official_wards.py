@@ -1,9 +1,10 @@
 """
-Convert the official 31-district ward boundary shapefile's Kavrepalanchok wards
+Convert the HDX / HRRP 31-district ward boundary shapefile's Kavrepalanchok wards
 to WGS84 GeoJSON, matching the naming convention used in the frontend.
 
 Source: ward_boundary_31_districts/Ward_Boundary_31_Districts.shp
-  - Official government ward boundaries
+  - Housing Recovery and Reconstruction Platform (HRRP) - Nepal, via HDX
+  - https://data.humdata.org/dataset/administrative-boundaries-of-nepal/resource/79a65725-33d7-4021-9c44-dca73dd60fd7
   - CRS: Nepal MUTM Central 84 (Everest 1830 Definition)
   - 135 wards in KABHREPALANCHOK district, 13 palikas, all wards
 
@@ -68,7 +69,7 @@ def convert():
                 "palika_official": palika_shp,
                 "type": row.get("Type_GN", ""),
                 "population": int(pop) if pop and not np.isnan(float(pop)) else None,
-                "source": "Government of Nepal, 31-district ward boundary shapefile"
+                "source": "HRRP Nepal via HDX (31 earthquake-affected districts ward boundaries)"
             }
         }
         features.append(feat)

@@ -103,7 +103,7 @@ def build():
         else:
             p.update(surveyed=False, total_sources=0, dried_sources=0, drying_rate=None)
 
-    # --- ward polygons (official 31-district Survey Dept shapefile; fallback to OSM) --------------------------
+    # --- ward polygons (HRRP Nepal / HDX 31-district shapefile; fallback to OSM) -------------------------------
     if OFFICIAL_WARD_FILE.exists():
         wards = gpd.read_file(OFFICIAL_WARD_FILE)
         rec = (df.municipality.map(PALIKAS) + "-" + df.ward.astype(int).astype(str)).to_numpy()

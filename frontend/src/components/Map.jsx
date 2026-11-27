@@ -200,7 +200,7 @@ export default function Map({
     }
   }, [data, selectedPalika]);
 
-  // 4. Official ward boundaries (135 wards across 13 palikas), shaded by how many of each recorded ward's sources fall inside the polygon
+  // 4. Ward boundaries (HRRP / HDX, 135 wards across 13 palikas), shaded by how many of each recorded ward's sources fall inside the polygon
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !data?.wards) return;

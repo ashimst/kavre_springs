@@ -1,4 +1,4 @@
-"""Tests for the official 31-district ward boundary shapefile and exported Kavre wards."""
+"""Tests for the HRRP / HDX 31-district ward boundary shapefile and exported Kavre wards."""
 import json
 from pathlib import Path
 
