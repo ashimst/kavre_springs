@@ -142,13 +142,13 @@ export default function Header({
           </select>
         </div>
 
-        {/* Ward boundary overlay (OpenStreetMap) */}
+        {/* Official ward boundary overlay (135 wards) */}
         <button
           type="button"
           className={`filter-btn ward-toggle ${showWards ? 'active' : ''}`}
           onClick={onToggleWards}
           aria-pressed={showWards}
-          title="Show OpenStreetMap ward boundaries, shaded by how many of each recorded ward's sources fall inside its polygon"
+          title="Show official ward boundaries (135 wards across 13 palikas), shaded by how many of each recorded ward's sources fall inside its polygon"
         >
           Ward boundaries
         </button>

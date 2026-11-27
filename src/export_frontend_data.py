@@ -26,6 +26,8 @@ from shapely.geometry import mapping, shape
 from src.boundaries import DISTRICT_FILE, PALIKA_FILE, PALIKAS
 from src.ward_polygons import OSM_PALIKA, WARD_FILE, polygon_ward, recorded_key
 
+OFFICIAL_WARD_FILE = PROJECT_ROOT / "data/processed/boundaries/kavre_wards_official.geojson"
+
 M = PROJECT_ROOT / "results/metrics"
 PARQUET_PATH = PROJECT_ROOT / "data/processed/master_dataset.parquet"
 OUTPUT_JSON = PROJECT_ROOT / "frontend/src/data.json"
@@ -52,6 +54,34 @@ def _rate_table(df, col, order=None):
             for _, r in g.iterrows() if r["count"] > 0]
 
 
+def _calibrated_test():
+    """Ward variation beyond smooth spatial structure against rotated grids (X29) and its simulated error rates."""
+    cal = pd.read_csv(M / "x29_statistic_calibration.csv")
+    mem = cal[(cal.statistic.str.startswith("ward beyond space")) & (cal.null_family == "rotated matched grids")]
+    obs = pd.read_csv(M / "x29_observed_mem_fraction.csv").set_index("conditioning")
+    space, both = obs.iloc[0], obs.iloc[1]
+    return {"falseRejectLow": _r(100 * mem[mem.ward_effect_sd_logit == 0].rejection_rate.min(), 0),
+            "falseRejectHigh": _r(100 * mem[mem.ward_effect_sd_logit == 0].rejection_rate.max(), 0),
+            "powerLow": _r(100 * mem[mem.ward_effect_sd_logit > 0].rejection_rate.min(), 0),
+            "wardSpace": _r(space.obs), "gridMaxSpace": _r(space.null_max), "exceedSpace": int(space.n_exceed),
+            "wardCovariates": _r(both.obs), "gridMaxCovariates": _r(both.null_max), "exceedCovariates": int(both.n_exceed),
+            "nGrids": int(space.n_null)}
+
+
+def _allocation():
+    """Field-verification sample of 10% of sources by selection strategy (X30), ranges over the tabular models."""
+    a = pd.read_csv(M / "x30_verification_allocation.csv")
+    rows = []
+    for strategy, label in [("random", "Random"), ("district-wide top 10%", "District-wide top 10%"),
+                            ("top 10% within each ward", "Top 10% within each ward")]:
+        g = a[a.strategy == strategy]
+        rows.append({"strategy": label, "driedLow": _r(100 * g.share_recorded_dried.min(), 0),
+                     "driedHigh": _r(100 * g.share_recorded_dried.max(), 0),
+                     "unvisitedLow": int(round(g.wards_with_no_selection.min())),
+                     "unvisitedHigh": int(round(g.wards_with_no_selection.max()))})
+    return rows
+
+
 def build():
     df = pd.read_parquet(PARQUET_PATH)
     y = df.target_dried.astype(int)
@@ -73,22 +103,49 @@ def build():
         else:
             p.update(surveyed=False, total_sources=0, dried_sources=0, drying_rate=None)
 
-    # --- ward polygons (OpenStreetMap) with the agreement of recorded labels ----------------------------------
-    wards = gpd.read_file(WARD_FILE)
-    rec, poly = recorded_key(df), polygon_ward(df, wards)
-    inside = pd.Series(rec == poly).groupby(rec).mean()
-    n_rec = pd.Series(rec).value_counts()
-    rate_rec = pd.Series(y.to_numpy()).groupby(rec).mean()
-    back = {v: k for k, v in OSM_PALIKA.items()}
-    ward_features = []
-    for _, w in wards.iterrows():
-        key = f"{w.palika}-{w.ward}"
-        ward_features.append({"type": "Feature", "geometry": mapping(w.geometry.simplify(SIMPLIFY / 2, preserve_topology=True)),
-                              "properties": {"palika": PALIKAS.get(back.get(w.palika, ""), w.palika), "ward": int(w.ward),
-                                             "n_recorded": int(n_rec.get(key, 0)),
-                                             "share_inside": _r(inside.get(key, np.nan), 3),
-                                             "recorded_rate": _r(100 * rate_rec.get(key, np.nan), 1)}})
-    ward_gj = {"type": "FeatureCollection", "features": ward_features}
+    # --- ward polygons (official 31-district Survey Dept shapefile; fallback to OSM) --------------------------
+    if OFFICIAL_WARD_FILE.exists():
+        wards = gpd.read_file(OFFICIAL_WARD_FILE)
+        rec = (df.municipality.map(PALIKAS) + "-" + df.ward.astype(int).astype(str)).to_numpy()
+        pts = gpd.GeoDataFrame(geometry=gpd.points_from_xy(df.longitude, df.latitude), crs=4326)
+        j = gpd.sjoin(pts, wards[["palika_official", "ward", "geometry"]], how="left", predicate="within")
+        j = j[~j.index.duplicated()].reindex(pts.index)
+        poly = (j.palika_official + "-" + j.ward.astype("Int64").astype(str)).where(j.palika_official.notna(), None).to_numpy(dtype=object)
+        inside = pd.Series(rec == poly).groupby(rec).mean()
+        n_rec = pd.Series(rec).value_counts()
+        rate_rec = pd.Series(y.to_numpy()).groupby(rec).mean()
+        ward_features = []
+        for _, w in wards.iterrows():
+            pal_name = w.palika_official
+            key = f"{pal_name}-{w.ward}"
+            ward_features.append({
+                "type": "Feature",
+                "geometry": mapping(w.geometry.simplify(SIMPLIFY / 2, preserve_topology=True)),
+                "properties": {
+                    "palika": pal_name,
+                    "ward": int(w.ward),
+                    "n_recorded": int(n_rec.get(key, 0)),
+                    "share_inside": _r(inside.get(key, np.nan), 3),
+                    "recorded_rate": _r(100 * rate_rec.get(key, np.nan), 1),
+                },
+            })
+        ward_gj = {"type": "FeatureCollection", "features": ward_features}
+    else:
+        wards = gpd.read_file(WARD_FILE)
+        rec, poly = recorded_key(df), polygon_ward(df, wards)
+        inside = pd.Series(rec == poly).groupby(rec).mean()
+        n_rec = pd.Series(rec).value_counts()
+        rate_rec = pd.Series(y.to_numpy()).groupby(rec).mean()
+        back = {v: k for k, v in OSM_PALIKA.items()}
+        ward_features = []
+        for _, w in wards.iterrows():
+            key = f"{w.palika}-{w.ward}"
+            ward_features.append({"type": "Feature", "geometry": mapping(w.geometry.simplify(SIMPLIFY / 2, preserve_topology=True)),
+                                  "properties": {"palika": PALIKAS.get(back.get(w.palika, ""), w.palika), "ward": int(w.ward),
+                                                 "n_recorded": int(n_rec.get(key, 0)),
+                                                 "share_inside": _r(inside.get(key, np.nan), 3),
+                                                 "recorded_rate": _r(100 * rate_rec.get(key, np.nan), 1)}})
+        ward_gj = {"type": "FeatureCollection", "features": ward_features}
 
     # --- sources: [lat, lon, dried, elevation, official palika, type, recorded ward] -------------------------
     sources = [[_r(r.latitude, 4), _r(r.longitude, 4), int(r.target_dried), int(round(r.elevation_m)),
@@ -173,6 +230,8 @@ def build():
                      "wardsUnderHalf": int(ward_agree.wards_under_50pct_inside)},
         "icc": {"units": unit_rows, "references": fam_rows, "contrasts": contrasts},
         "withinWardDrivers": drivers,
+        "calibrated": _calibrated_test(),
+        "allocation": _allocation(),
     }
 
     return {

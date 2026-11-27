@@ -200,7 +200,7 @@ export default function Map({
     }
   }, [data, selectedPalika]);
 
-  // 4. Ward boundaries (OpenStreetMap), shaded by how many of each recorded ward's sources fall inside the polygon
+  // 4. Official ward boundaries (135 wards across 13 palikas), shaded by how many of each recorded ward's sources fall inside the polygon
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !data?.wards) return;
@@ -216,18 +216,19 @@ export default function Map({
         color: '#1e3a8a',
         weight: 0.8,
         fillColor: shade(feat.properties.share_inside),
-        fillOpacity: 0.35
+        fillOpacity: feat.properties.n_recorded > 0 ? 0.35 : 0.15
       }),
       onEachFeature: (feat, layer) => {
         const p = feat.properties;
         const share = p.share_inside === null ? '–' : `${Math.round(p.share_inside * 100)}%`;
-        layer.bindTooltip(
-          `<div style="font-weight:600; color:#0f172a; font-size:13px;">${p.palika} ward ${p.ward}</div>
-           <div style="font-size:12px; color:#475569;">Sources recorded in this ward: ${p.n_recorded}<br/>
-           Of those, inside this polygon: <strong>${share}</strong><br/>
-           Recorded dried (by recorded ward): ${p.recorded_rate ?? '–'}%</div>`,
-          { sticky: true, className: 'palika-map-tooltip' }
-        );
+        const tooltipHtml = p.n_recorded > 0
+          ? `<div style="font-weight:600; color:#0f172a; font-size:13px;">${p.palika} ward ${p.ward}</div>
+             <div style="font-size:12px; color:#475569;">Sources recorded in this ward: ${p.n_recorded}<br/>
+             Of those, inside this polygon: <strong>${share}</strong><br/>
+             Recorded dried (by recorded ward): ${p.recorded_rate ?? '–'}%</div>`
+          : `<div style="font-weight:600; color:#64748b; font-size:13px;">${p.palika} ward ${p.ward}</div>
+             <div style="font-size:12px; color:#94a3b8;">Not covered by the inventory</div>`;
+        layer.bindTooltip(tooltipHtml, { sticky: true, className: 'palika-map-tooltip' });
       }
     }).addTo(map);
     if (springsLayerRef.current) springsLayerRef.current.bringToFront();
