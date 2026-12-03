@@ -20,8 +20,10 @@ Features extracted:
    - pdsi: Palmer Drought Severity Index (2018-2023 mean)
 """
 
-import sys, time
+import sys
+import time
 from pathlib import Path
+
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +52,6 @@ def extract_all_hydro_features(batch_size: int = 1000):
     # B. SRTM Topography & Morphometry
     srtm = ee.Image("USGS/SRTMGL1_003")
     slope = ee.Terrain.slope(srtm).rename("slope_deg")
-    aspect = ee.Terrain.aspect(srtm).rename("aspect_deg")
 
     twi = ee.Image().expression(
         "log((upa * 1e6) / (tan(slope * 0.0174532925) + 0.001))",

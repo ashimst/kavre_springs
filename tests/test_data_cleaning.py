@@ -1,8 +1,9 @@
 """Unit tests for Kavre Springs data cleaning & pipeline."""
 
-import pytest
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
+import pytest
 
 CLEAN_CSV = Path("data/processed/clean_springs.csv")
 GEOJSON_FILE = Path("data/processed/springs.geojson")

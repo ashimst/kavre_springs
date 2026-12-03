@@ -45,12 +45,16 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
 from src.catchment_analysis import icc1, matched_grid_null
-from src.features import explanatory_columns
 from src.dataset import coords_to_metric, load_master
+from src.features import explanatory_columns
 from src.pattern_mining import mantel_haenszel
 from src.regions import sample_partitions
 from src.spatial_analysis import mem_eigenvectors
-from src.spatial_splits import grid_block_ids, leave_one_municipality_out, spatial_block_kfold
+from src.spatial_splits import (
+    grid_block_ids,
+    leave_one_municipality_out,
+    spatial_block_kfold,
+)
 from src.unsupervised import env_matrix, knn_graph
 
 logger = logging.getLogger("robustness")

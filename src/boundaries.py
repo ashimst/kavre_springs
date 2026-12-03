@@ -12,7 +12,8 @@ Outputs (versioned, CC BY-SA 4.0):
   results/metrics/boundary_agreement.csv               recorded palika vs. palika polygon containing the source
 
 The source files are downloaded once into data/external/geoboundaries/ (ignored by git). Official ward polygons
-(Level 4) are not part of the Survey Department's free data; src/ward_polygons.py uses OpenStreetMap wards instead.
+(Level 4, 135 wards in Kavrepalanchok from HRRP Nepal via HDX) are converted by src/official_wards.py;
+src/ward_polygons.py checks recorded wards against both the official polygons and OpenStreetMap ward relations.
 
 Usage:  python -m src.boundaries
 """

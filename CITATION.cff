@@ -4,14 +4,22 @@ title: "Kavre springs: code and enriched data for a statistical audit of recorde
 authors:
   - family-names: Shrestha
     given-names: Ashim
+  - family-names: Kunwar
+    given-names: Kushal
+  - family-names: Shakya
+    given-names: Manoj
 repository-code: "https://github.com/ashimst/kavre_springs"
 license: MIT
 preferred-citation:
   type: article
-  title: "Landscape covariates versus administrative survey structure in recorded spring drying: A statistical audit of 5,689 water sources in Kavrepalanchok, Nepal"
+  title: "Label leakage, spatially calibrated tests of survey structure and verification design in a citizen-science spring inventory from Nepal"
   authors:
     - family-names: Shrestha
       given-names: Ashim
+    - family-names: Kunwar
+      given-names: Kushal
+    - family-names: Shakya
+      given-names: Manoj
   year: 2026
   notes: "Manuscript in preparation for Environmental Challenges; DOI to be added after deposition."
 references:

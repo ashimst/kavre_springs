@@ -38,8 +38,13 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from src.features import FEATURE_SETS, PRIMARY_FEATURE_SET, missingness_audit, single_feature_rule_scores
 from src.dataset import load_master
+from src.features import (
+    FEATURE_SETS,
+    PRIMARY_FEATURE_SET,
+    missingness_audit,
+    single_feature_rule_scores,
+)
 
 logger = logging.getLogger("report")
 METRICS_DIR = PROJECT_ROOT / "results/metrics"
@@ -47,6 +52,9 @@ TABLE_DIR = PROJECT_ROOT / "results/tables"
 FIG_DIR = PROJECT_ROOT / "results/figures"
 SI_PATH = PROJECT_ROOT / "results/tables/si_tables.md"
 SI_TEX = PROJECT_ROOT / "paper/si_tables.tex"
+TR_TEX = PROJECT_ROOT / "paper/tr_tables.tex"
+TR_PATH = PROJECT_ROOT / "results/tables/technical_report_tables.md"
+RENUMBER_PATH = PROJECT_ROOT / "results/tables/table_renumbering.csv"
 
 METRICS = ["roc_auc", "pr_auc", "f1_macro", "bal_acc", "brier"]
 TABULAR = ["Logistic Regression", "Random Forest", "CatBoost"]
@@ -195,7 +203,7 @@ SI_ORDER = [
     ("x1_tier_increments.csv", "Fold-matched ROC-AUC gains between feature tiers (corrected resampled t-test, Holm within design)"),
     ("rb_validation_distances.csv", "Distance from test sources to the nearest training source by validation design"),
     ("paired", "Paired comparisons against the best tabular model (ROC-AUC; corrected resampled t-test, Holm)"),
-    ("x2_within_ward_auc.csv", "Pooled, within-ward and ward-mean ROC-AUC of out-of-fold predictions (mean over 5 seeds)"),
+    ("x2_within_ward_auc.csv", "Pooled, within-ward and ward-mean ROC-AUC of out-of-fold predictions, including springs-only sensitivity (mean over 5 seeds)"),
     ("x11_fold_variation.csv", "Spread of fold ROC-AUC by design, tier and model (SD over seed x fold; SD of seed means)"),
     ("x11_lomo_by_municipality.csv", "Leave-one-municipality-out ROC-AUC of each held-out municipality (mean and SD over 3 seeds)"),
     ("x11_springs_only_auc.csv", "Pooled and within-ward ROC-AUC of out-of-fold predictions, all sources vs springs only"),
@@ -244,13 +252,24 @@ SI_ORDER = [
     ("x25_worldcover_by_ward.csv", "Ward-level disagreement between recorded land use and dominant 2021 WorldCover fractions"),
     ("x25_spatially_isolated_sources.csv", "Assigned-ward vs nearest-source majority agreement for spatially isolated records"),
     ("x25_ascertainment_checks.csv", "Descriptive checks of serial order, reported years, cover disagreement and spatially isolated sources"),
-    ("ward_boundary_agreement.csv", "Recorded ward vs. OpenStreetMap ward polygon containing each source"),
+    ("ward_boundary_agreement.csv", "Recorded ward vs. official (HRRP) and OpenStreetMap ward polygons containing each source"),
     ("x26_ward_polygon_icc.csv", "Ward ICC with wards assigned from OpenStreetMap polygons and from recorded labels, against 1,000 rotated grids and 1,000 contiguous size-matched regions"),
     ("x26_ward_connectivity.csv", "Connectivity of recorded and polygon wards on the 10-nearest-neighbour source graph"),
     ("x27_full_rank_residual_icc.csv", "Residual ward ICC after the 65-covariate set and after the 62-covariate full-rank set, against the three 1,000-draw reference families"),
     ("x27_full_rank_earthquake.csv", "Earthquake-exposure coefficients with the 65-covariate set and with the 62-covariate full-rank set"),
     ("x28_latent_icc.csv", "Observed-scale (ANOVA) and latent-scale (random-intercept logit) ICC against the same reference partitions"),
     ("x28_latent_icc_contrasts.csv", "Ward minus catchment ICC differences on the observed and latent scales (delete-one-block jackknife)"),
+    ("x29_statistic_calibration.csv", "Rejection rates at nominal 5% of three ward statistics under simulated spatial fields with and without a ward random effect"),
+    ("x29_observed_mem_fraction.csv", "Variation in drying explained by wards beyond 250 Moran eigenvector maps (and the 65 covariates), against 1,000 rotated grids"),
+    ("x30_verification_allocation.csv", "Choosing a 10% field-verification sample: share recorded as dried and ward coverage by selection strategy"),
+    ("x30_verification_design_scan.csv", "Verification-sample designs at budgets of 5, 10 and 20% under one allocation rule (m_w = max(2, round(b N_w)) visits per ward; district-wide ranking gets the same total): share recorded as dried and visits per ward"),
+    ("x31_calibration_extensions.csv", "Extended calibration against rotated grids: false rejections and power of the ward ICC and of ward variation beyond 250 Moran eigenvector maps, without and with the 62 full-rank covariates, under isotropic, covariate-signal and 3:1 anisotropic spatial fields (60 simulations per scenario, exact 95% limits)"),
+    ("x31_observed_fullrank_check.csv", "Observed ward variation beyond 250 Moran eigenvectors and 62 full-rank covariates against 1,000 rotated grids (Schur-ascent verification)"),
+    ("x32_official_ward_polygon_icc.csv", "Ward ICC (observed and latent scale) using official HRRP 135-ward polygons and recorded labels against rotated grids and contiguous regions"),
+    ("x32_official_ward_polygon_contrast.csv", "Recorded ward minus official HRRP polygon ward ICC difference (delete-one-block jackknife)"),
+    ("x32_official_ward_connectivity.csv", "Connectivity of recorded wards and official HRRP polygon wards on the 10-nearest-neighbour source graph"),
+    ("x33_verification_estimator_eval.csv", "Simulated verification under three synthetic label-error regimes: share truly dried in the sample, bias of the unweighted sample rate, and Horvitz-Thompson bias, RMSE and 95% interval coverage for prevalence and for the dried rate among low-score recorded-active sources"),
+    ("x34_confirmatory_ward_tests.csv", "Confirmatory tests: variation in drying explained by wards beyond 250 Moran eigenvector maps, alone and with the 62 full-rank covariates, for recorded wards and official HRRP polygon wards, against 1,000 rotated grids"),
 ]
 SI_COLUMNS = {
     "x10_strengthened_nulls.csv": ["subset", "outcome", "null", "obs", "null_q975", "null_max", "z", "n_exceed",
@@ -317,8 +336,66 @@ SI_COLUMNS = {
     "pm_drying_rules.csv": ["consequent", "antecedent", "n", "support", "confidence", "lift", "wracc", "q_bh",
                             "mh_or_ward", "mh_ci_low", "mh_ci_high", "share_wards_lift_gt1", "heldout_replication",
                             "reverses_within_wards"],
+    "x31_calibration_extensions.csv": ["field_type", "length_parallel_m", "length_perp_m", "angle_deg",
+                                       "ward_effect_sd_logit", "statistic", "rejection_rate", "rejection_ci_low",
+                                       "rejection_ci_high"],
+    "x32_official_ward_polygon_icc.csv": ["unit", "sample", "n_sources", "n_units", "outcome", "scale", "null", "obs",
+                                          "null_q975", "null_max", "n_exceed", "p_one_sided"],
+    "x33_verification_estimator_eval.csv": ["regime", "budget", "design", "n_selected_mean", "true_rate",
+                                            "yield_true_dried", "naive_rate_bias", "ht_bias", "ht_rmse",
+                                            "ht_ci95_coverage", "true_low_score_fn", "low_score_fn_bias",
+                                            "low_score_fn_rmse"],
+    "x34_confirmatory_ward_tests.csv": ["unit", "sample", "n_sources", "conditioning", "obs", "null_mean",
+                                        "null_q975", "null_max", "n_exceed", "p_one_sided"],
 }
-SI_NUMBERS = {key: k + 1 for k, (key, _) in enumerate(SI_ORDER)}
+SI_NUMBERS = {key: k + 1 for k, (key, _) in enumerate(SI_ORDER)}   # numbering of the pre-2026-11-14 supplement
+SI_TITLES = dict(SI_ORDER)
+
+# The paper's supplement keeps only the tables the main text draws on, in the order it cites them (Tables S1, S2, ...).
+SUPPLEMENT_ORDER = [
+    "boundary_agreement.csv", "ward_boundary_agreement.csv",                          # locations
+    "x0_raw_field_audit.csv", "single",                                                # skip logic
+    "x1_tier_increments.csv", "rb_validation_distances.csv", "x2_within_ward_auc.csv",
+    "x11_lomo_by_municipality.csv",                                                    # prediction
+    "ca_unit_icc.csv", "x10_partition_diagnostics.csv", "x10_strengthened_nulls.csv",
+    "x5_placebo_partition.csv", "x29_statistic_calibration.csv", "x31_calibration_extensions.csv",
+    "x34_confirmatory_ward_tests.csv", "x13_matched_count_icc.csv", "x13_matched_count_contrast.csv",
+    "x28_latent_icc.csv", "sa_knox_test.csv",                                          # where drying clusters
+    "x32_official_ward_polygon_icc.csv", "x32_official_ward_polygon_contrast.csv",     # official boundaries
+    "x30_verification_design_scan.csv", "x33_verification_estimator_eval.csv",         # verification
+    "x28_latent_icc_contrasts.csv",                                                    # latent-scale contrasts
+]
+# Everything else goes to the technical report (Tables R1, R2, ...), grouped by chapter.
+REPORT_CHAPTERS = [
+    ("R1 Prediction in detail", ["featuresets", "paired", "x11_fold_variation.csv", "x11_springs_only_auc.csv",
+                                 "x17_top_decile_triage.csv", "x19_within_unit_auc.csv", "x20_coordinate_ablation.csv",
+                                 "x23_feature_family_ablation.csv", "x24_within_ward_auc_block_bootstrap.csv"]),
+    ("R2 Spatial units in detail", ["x21_ward_null_calibration.csv", "un_regionalisation.csv", "x4_residual_ward_icc.csv", "x16_partition_geometry.csv",
+                                    "x26_ward_polygon_icc.csv", "x26_ward_connectivity.csv",
+                                    "x27_full_rank_residual_icc.csv",
+                                    "x30_verification_allocation.csv"]),
+    ("R3 Source pairs and flow paths", ["ca_pair_concordance_logit.csv", "x3_pair_placebo.csv", "x10_pair_placebo.csv",
+                                        "x12_pair_contrast.csv", "x14_pair_robustness.csv", "sa_directional_test.csv",
+                                        "ca_flowpath_logit.csv"]),
+    ("R4 What covaries with recorded drying", ["dr_pooled_vs_within_ward.csv", "x9_grid_fe_survival.csv",
+                                               "x15_joint_model_collinearity.csv", "x22_reduced_covariates.csv",
+                                               "x8_ward_correlates.csv"]),
+    ("R5 Earthquake exposure", ["x7_cause_auc_difference.csv", "sa_seismic_quintiles.csv", "sa_seismic_logit.csv",
+                                "rb_seismic_adjusted.csv", "rb_seismic_within_ward_variance.csv",
+                                "x27_full_rank_earthquake.csv"]),
+    ("R6 Terrain types and association rules", ["un_typology_selection.csv", "un_typology_profiles.csv",
+                                                "un_typology_vs_ward_lrt.csv", "x18_terrain_type_block_permutation.csv",
+                                                "pm_drying_rules.csv", "x6_reversals_fdr.csv"]),
+    ("R7 Ascertainment checks", ["x25_ward_reported_year.csv", "x25_recent_year_nulls.csv",
+                                 "x25_worldcover_by_ward.csv", "x25_spatially_isolated_sources.csv",
+                                 "x25_ascertainment_checks.csv"]),
+    ("R8 Superseded observed tests and official-polygon connectivity",
+     ["x29_observed_mem_fraction.csv", "x31_observed_fullrank_check.csv", "x32_official_ward_connectivity.csv"]),
+]
+REPORT_ORDER = [k for _, keys in REPORT_CHAPTERS for k in keys]
+_routed = SUPPLEMENT_ORDER + REPORT_ORDER
+assert len(_routed) == len(set(_routed)) and set(_routed) == set(SI_TITLES), \
+    sorted(set(SI_TITLES) ^ set(_routed))
 
 # Former SI list, kept for reference to the metric files (no longer printed in the supplement)
 _SI_ALL = [
@@ -407,38 +484,85 @@ def run_report():
         p = pd.concat(paired, ignore_index=True)
         built["paired"] = ("env_hydro covariates. Positive differences favour the model over the reference.",
                            p[["Design"] + [c for c in p.columns if c != "Design"]])
+    osm_w = pd.read_csv(METRICS_DIR / "ward_boundary_agreement.csv").assign(source="OpenStreetMap (75 wards)")
+    off_w_path = METRICS_DIR / "ward_boundary_agreement_official.csv"
+    if off_w_path.exists():
+        w_comb = pd.concat([pd.read_csv(off_w_path).assign(source="HRRP official (75 wards)"), osm_w], ignore_index=True)
+        w_cols = ["source", "palika", "n_sources", "inside_recorded_ward", "inside_recorded_palika",
+                  "outside_surveyed_wards", "within_100m_of_recorded_ward", "outside_in_adjacent_ward",
+                  "median_dist_outside_m", "in_modal_polygon_ward", "wards_under_50pct_inside"]
+        built["ward_boundary_agreement.csv"] = (
+            "Official HRRP Nepal / HDX 135-ward polygons (75 surveyed palika wards) compared with OpenStreetMap admin_level=9 relations.",
+            w_comb[w_cols].round(4),
+        )
+    x2_df = pd.read_csv(METRICS_DIR / "x2_within_ward_auc.csv").assign(population="all sources")
+    x11_s_path = METRICS_DIR / "x11_springs_only_auc.csv"
+    if x11_s_path.exists():
+        sp = pd.read_csv(x11_s_path)
+        sp = sp[sp.subset == "springs only"].assign(population="springs only", buffer_m=0.0)
+        x2_comb = pd.concat([x2_df, sp], ignore_index=True)
+        x2_cols = ["population", "model", "feature_set", "buffer_m", "pooled_auc", "pooled_sd",
+                   "within_ward_auc", "within_ward_sd", "ward_mean_prediction_auc", "n_seeds"]
+        built["x2_within_ward_auc.csv"] = (
+            "All-sources rows include both 0 m and 500 m spatial CV buffers; springs-only rows are at 0 m buffer (matching x11_springs_only_auc.csv). Random forest uses x17_random_forest_oof.parquet.",
+            x2_comb[x2_cols].round(4),
+        )
 
-    tabs = []  # (title, note, DataFrame)
-    for key, title in SI_ORDER:
-        label = f"Table S{SI_NUMBERS[key]}. {title}"
+    def load(key):
         if key in built:
-            tabs.append((label, *built[key]))
-            continue
+            return built[key]
         path = METRICS_DIR / key
         if not (path.exists() and path.stat().st_size > 10):
-            logger.warning(f"SI table source missing: {key}")
-            continue
-        t = pd.read_csv(path)
+            logger.warning(f"table source missing: {key}")
+            return None
+        tab = pd.read_csv(path)
         if key in SI_COLUMNS:
-            t = t[[c for c in SI_COLUMNS[key] if c in t.columns]]
+            tab = tab[[c for c in SI_COLUMNS[key] if c in tab.columns]]
         if key == "pm_drying_rules.csv":
-            t = pd.concat([t[t.consequent == c].head(40) for c in ["dried", "active"]])
-        tabs.append((label, "", t.round(4)))
+            tab = pd.concat([tab[tab.consequent == c].head(40) for c in ["dried", "active"]])
+        return "", tab.round(4)
 
-    parts = ["# Auto-generated SI tables", "",
-             "_Generated by `python -m src.report` from `results/metrics/`. Do not edit by hand; re-run the pipeline. "
-             "Benchmark values are mean ± SD over seeds × folds; tests use the corrected resampled t-test with Holm "
-             "adjustment. Every other result table is in `results/metrics/`._", ""]
-    for title, note, t in tabs:
-        parts += [f"## {title}", ""] + ([note, ""] if note else []) + [md_table(t), ""]
-    SI_PATH.write_text("\n".join(parts), encoding="utf-8")
-    logger.info(f"Wrote {SI_PATH} ({len(tabs)} tables)")
-    if SI_TEX.parent.exists():   # LaTeX version for the supplement (paper/ is kept outside version control)
+    supplement = []
+    for n, key in enumerate(SUPPLEMENT_ORDER, start=1):
+        got = load(key)
+        if got:
+            supplement.append((f"Table S{n}. {SI_TITLES[key]}", *got))
+    report, renumber = [], []
+    for n, key in enumerate(REPORT_ORDER, start=1):
+        got = load(key)
+        if got:
+            chapter = next(c for c, keys in REPORT_CHAPTERS if key in keys)
+            report.append((chapter, f"Table R{n}. {SI_TITLES[key]}", *got))
+    for n, key in enumerate(SUPPLEMENT_ORDER, start=1):
+        renumber.append({"key": key, "old": f"S{SI_NUMBERS[key]}", "new": f"S{n}"})
+    for n, key in enumerate(REPORT_ORDER, start=1):
+        renumber.append({"key": key, "old": f"S{SI_NUMBERS[key]}", "new": f"R{n}"})
+    pd.DataFrame(renumber).to_csv(RENUMBER_PATH, index=False)
+
+    def markdown(title, tabs):
+        parts = [f"# {title}", "",
+                 "_Generated by `python -m src.report` from `results/metrics/`. Do not edit by hand; re-run the "
+                 "pipeline. Benchmark values are mean ± SD over seeds × folds._", ""]
+        for t_title, note, tab in tabs:
+            parts += [f"## {t_title}", ""] + ([note, ""] if note else []) + [md_table(tab), ""]
+        return "\n".join(parts)
+
+    SI_PATH.write_text(markdown("Supplementary tables", supplement), encoding="utf-8")
+    TR_PATH.write_text(markdown("Technical report tables", [r[1:] for r in report]), encoding="utf-8")
+    logger.info(f"Wrote {SI_PATH} ({len(supplement)} tables) and {TR_PATH} ({len(report)} tables)")
+    if SI_TEX.parent.exists():   # LaTeX versions for the supplement and the technical report
         tex = ["% Auto-generated by `python -m src.report` from results/metrics/. Do not edit by hand.",
                r"\section*{Supplementary tables}"]
-        tex += [latex_table(title, note, t) for title, note, t in tabs]
+        tex += [latex_table(title, note, tab) for title, note, tab in supplement]
         SI_TEX.write_text("\n".join(tex), encoding="utf-8")
-        logger.info(f"Wrote {SI_TEX} ({len(tabs)} tables)")
+        tex, current = ["% Auto-generated by `python -m src.report` from results/metrics/. Do not edit by hand."], None
+        for chapter, title, note, tab in report:
+            if chapter != current:
+                tex.append(f"\\section*{{Tables for {chapter}}}")
+                current = chapter
+            tex.append(latex_table(title, note, tab))
+        TR_TEX.write_text("\n".join(tex), encoding="utf-8")
+        logger.info(f"Wrote {SI_TEX} and {TR_TEX}")
     return summary, core_tests
 
 

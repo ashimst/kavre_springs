@@ -34,8 +34,8 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from src.features import PRIMARY_FEATURE_SET
 from src.dataset import load_master
+from src.features import PRIMARY_FEATURE_SET
 
 logger = logging.getLogger("descriptive")
 METRICS_DIR = PROJECT_ROOT / "results/metrics"

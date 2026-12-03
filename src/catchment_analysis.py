@@ -42,8 +42,8 @@ from scipy.optimize import brentq
 from scipy.spatial import cKDTree
 from sklearn.linear_model import LogisticRegression
 
-from src.features import explanatory_columns
 from src.dataset import coords_to_metric, load_master
+from src.features import explanatory_columns
 from src.spatial_analysis import block_bootstrap_logit
 from src.spatial_splits import grid_block_ids
 

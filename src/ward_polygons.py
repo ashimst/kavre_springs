@@ -1,19 +1,20 @@
 """
-Ward boundary polygons for the seven surveyed palikas, from OpenStreetMap.
+Ward boundary polygons for Kavrepalanchok and agreement with recorded wards.
 
-Source: OpenStreetMap boundary relations tagged boundary=administrative, admin_level=9, named "<Palika>-<ward>"
-(Nepal's convention for wards), downloaded through the Overpass API. OpenStreetMap data are (c) OpenStreetMap
-contributors, ODbL 1.0. The layer is community-mapped, not an official release: the Survey Department's ward level
-(Level 4) is not part of its free data. The 75 relations cover the 75 wards of the seven palikas; their union matches
-the official palika areas (geoBoundaries / MoFAGA, src/boundaries.py) to within 0.5% per palika.
+Two ward-boundary sources are compared against the survey's recorded palika and ward labels:
+  1. Official 135-ward polygons for all 13 palikas (HRRP Nepal / Survey Department via HDX), prepared by
+     src/official_wards.py in data/processed/boundaries/kavre_wards_official.geojson.
+  2. OpenStreetMap boundary relations (admin_level=9, 75 wards in the seven surveyed palikas), downloaded via
+     Overpass API (c) OpenStreetMap contributors, ODbL 1.0, in data/processed/boundaries/kavre_wards_osm.geojson.
 
 Outputs:
-  data/processed/boundaries/kavre_wards_osm.geojson   75 ward polygons (palika, ward, area_km2, osm_id)
-  results/metrics/ward_boundary_agreement.csv          recorded ward vs ward polygon containing each source
-  results/metrics/ward_label_crosstab.csv              recorded ward x polygon ward counts (non-zero cells)
+  data/processed/boundaries/kavre_wards_osm.geojson         75 OSM ward polygons (palika, ward, area_km2, osm_id)
+  results/metrics/ward_boundary_agreement.csv               recorded ward vs. OSM ward polygon containing each source
+  results/metrics/ward_label_crosstab.csv                   recorded ward x OSM polygon ward counts (non-zero cells)
+  results/metrics/ward_boundary_agreement_official.csv      recorded ward vs. HRRP official ward polygon (when present)
+  results/metrics/ward_label_crosstab_official.csv          recorded ward x HRRP polygon ward counts (when present)
 
-The Overpass response is cached in data/external/osm_wards/ (ignored by git); the processed layer is versioned so
-results do not depend on later OSM edits.
+The Overpass response is cached in data/external/osm_wards/ (ignored by git); processed layers are versioned.
 
 Usage:  python -m src.ward_polygons
 """
@@ -42,6 +43,7 @@ from shapely.ops import polygonize, unary_union
 logger = logging.getLogger("ward_polygons")
 CACHE = PROJECT_ROOT / "data/external/osm_wards/osm_kavre_wards_overpass.json"
 WARD_FILE = PROJECT_ROOT / "data/processed/boundaries/kavre_wards_osm.geojson"
+OFFICIAL_WARD_FILE = PROJECT_ROOT / "data/processed/boundaries/kavre_wards_official.geojson"
 METRICS = PROJECT_ROOT / "results/metrics"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 UA = {"User-Agent": "kavre-springs-reproduction/1.0"}
@@ -87,8 +89,21 @@ def build_wards(force: bool = False) -> gpd.GeoDataFrame:
     return g
 
 
-def recorded_key(df: pd.DataFrame) -> np.ndarray:
-    return (df.municipality.map(OSM_PALIKA) + "-" + df.ward.astype(int).astype(str)).to_numpy()
+def load_official_wards() -> gpd.GeoDataFrame:
+    """Load the 75 official HRRP/HDX ward polygons covering the seven surveyed palikas."""
+    from src.boundaries import PALIKAS
+
+    off = gpd.read_file(OFFICIAL_WARD_FILE)
+    sub = off[off.palika_official.isin(PALIKAS.values())].copy()
+    return gpd.GeoDataFrame(
+        {"palika": sub.palika_official.to_numpy(), "ward": sub.ward.astype(int).to_numpy(),
+         "geometry": sub.geometry.to_numpy()},
+        crs=off.crs or 4326,
+    ).sort_values(["palika", "ward"]).reset_index(drop=True)
+
+
+def recorded_key(df: pd.DataFrame, palika_map: dict[str, str] = OSM_PALIKA) -> np.ndarray:
+    return (df.municipality.map(palika_map) + "-" + df.ward.astype(int).astype(str)).to_numpy()
 
 
 def polygon_ward(df: pd.DataFrame, wards: gpd.GeoDataFrame) -> np.ndarray:
@@ -100,8 +115,9 @@ def polygon_ward(df: pd.DataFrame, wards: gpd.GeoDataFrame) -> np.ndarray:
     return key.where(j.palika.notna(), None).to_numpy(dtype=object)
 
 
-def ward_agreement(df: pd.DataFrame, wards: gpd.GeoDataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    rec, poly = recorded_key(df), polygon_ward(df, wards)
+def ward_agreement(df: pd.DataFrame, wards: gpd.GeoDataFrame,
+                   palika_map: dict[str, str] = OSM_PALIKA) -> tuple[pd.DataFrame, pd.DataFrame]:
+    rec, poly = recorded_key(df, palika_map), polygon_ward(df, wards)
     geom = dict(zip(wards.palika + "-" + wards.ward.astype(str), wards.to_crs(32645).geometry))
     pts = gpd.GeoSeries(gpd.points_from_xy(df.longitude, df.latitude), crs=4326).to_crs(32645)
     dist = np.array([geom[k].distance(p) for k, p in zip(rec, pts)])
@@ -111,7 +127,7 @@ def ward_agreement(df: pd.DataFrame, wards: gpd.GeoDataFrame) -> tuple[pd.DataFr
     ct = pd.crosstab(rec, pd.Series(poly).fillna("outside surveyed wards").to_numpy())
     modal = ct.drop(columns="outside surveyed wards", errors="ignore").max(axis=1)
     share_inside_by_ward = pd.Series(inside).groupby(rec).mean()
-    pal = df.municipality.map(OSM_PALIKA).to_numpy()
+    pal = df.municipality.map(palika_map).to_numpy()
     rows = []
     for name, m in [(p, pal == p) for p in sorted(set(pal))] + [("all", np.ones(len(df), bool))]:
         out = m & ~inside
@@ -133,14 +149,24 @@ def ward_agreement(df: pd.DataFrame, wards: gpd.GeoDataFrame) -> tuple[pd.DataFr
 
 
 def run():
+    from src.boundaries import PALIKAS
     from src.dataset import load_master
+
+    df = load_master()
     wards = build_wards()
-    agree, cells = ward_agreement(load_master(), wards)
+    agree, cells = ward_agreement(df, wards, OSM_PALIKA)
     METRICS.mkdir(parents=True, exist_ok=True)
     agree.to_csv(METRICS / "ward_boundary_agreement.csv", index=False)
     cells.to_csv(METRICS / "ward_label_crosstab.csv", index=False)
     with pd.option_context("display.width", 250, "display.max_columns", 20):
         logger.info("\n" + agree.round(3).to_string())
+    if OFFICIAL_WARD_FILE.exists():
+        off_wards = load_official_wards()
+        off_agree, off_cells = ward_agreement(df, off_wards, PALIKAS)
+        off_agree.to_csv(METRICS / "ward_boundary_agreement_official.csv", index=False)
+        off_cells.to_csv(METRICS / "ward_label_crosstab_official.csv", index=False)
+        with pd.option_context("display.width", 250, "display.max_columns", 20):
+            logger.info("HRRP official ward boundaries:\n" + off_agree.round(3).to_string())
     return agree
 
 

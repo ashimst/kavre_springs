@@ -232,12 +232,30 @@ export default function Drawer({ isOpen, onClose, data, selectedPalika, onSelect
               <p className="table-note">The data do not rank wards above catchments: the one observed-scale difference that excludes zero disappears on the latent scale.</p>
             </div>
 
+            {f.calibrated && (
+              <div className="chart-card">
+                <h5 className="table-title">The one calibrated test</h5>
+                <p className="table-note" style={{ marginTop: 0 }}>
+                  In spatial-field simulations (isotropic, covariate-signal and 3:1 anisotropic), most of the comparisons above rejected too often when there was no ward effect. One family held
+                  its error rate: variation explained by wards beyond smooth spatial structure against rotated grids
+                  ({f.calibrated.falseRejectLow}–{f.calibrated.falseRejectHigh}% false rejections under isotropic fields; {f.calibrated.covFalseRejectLow ?? 3.3}–{f.calibrated.covFalseRejectHigh ?? 6.7}% for the covariate-adjusted variant across all scenarios; {f.calibrated.covPowerLow ?? 96.7}–100% detection when a ward effect was present).
+                </p>
+                <table className="data-table tabular-nums">
+                  <thead><tr><th>Beyond…</th><th>Wards</th><th>Highest of {f.calibrated.nGrids.toLocaleString()} grids</th></tr></thead>
+                  <tbody>
+                    <tr><td>Smooth spatial structure</td><td>{fmt(f.calibrated.wardSpace)}</td><td>{fmt(f.calibrated.gridMaxSpace)}</td></tr>
+                    <tr><td>Spatial structure + 62 covariates</td><td>{fmt(f.calibrated.wardCovariates)}</td><td>{fmt(f.calibrated.gridMaxCovariates)}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <div className="insight-card caution-card">
               <div className="card-badge info"><AlertTriangle size={11} /> How to read this</div>
               <p>
-                Ward clustering is descriptive. Simulations show these reference comparisons can over-reject under spatial
-                autocorrelation alone, and the ward signal cannot be separated from survey team, visit timing or ward-level
-                water and road schemes. It is not evidence that ward governance causes drying.
+                Recorded drying varies between wards more than smooth spatial structure explains. The data cannot say why:
+                ward-level hydrology, local water and road schemes, survey teams and visit timing are all possible and cannot
+                be separated here. It is not evidence that ward governance causes drying.
               </p>
             </div>
 
@@ -305,8 +323,8 @@ export default function Drawer({ isOpen, onClose, data, selectedPalika, onSelect
               <div className="card-badge danger">Questionnaire skip logic</div>
               <p>
                 {f.skipLogic?.outcomeDependent} of {f.skipLogic?.fields} raw survey fields have missingness that depends on
-                whether the source was recorded as dried. Whether the earthquake question was answered alone predicts the label
-                with ROC-AUC {fmt(f.skipLogic?.completionIndicatorAuc)}. These fields are excluded from every model.
+                whether the source was recorded as dried. Raw non-missingness of the earthquake question alone predicts the label
+                with ROC-AUC {fmt(f.skipLogic?.rawMissingnessAuc)} (cleaned completion indicator {fmt(f.skipLogic?.completionIndicatorAuc)}). These fields are excluded from every model.
               </p>
             </div>
 
@@ -319,12 +337,34 @@ export default function Drawer({ isOpen, onClose, data, selectedPalika, onSelect
               </p>
             </div>
 
+            {(f.allocation || []).length > 0 && (
+              <div className="chart-card">
+                <h5 className="table-title">Choosing a 10% field-verification sample</h5>
+                <table className="data-table tabular-nums">
+                  <thead><tr><th>Strategy</th><th>Recorded dried</th><th>Wards not visited (of 75)</th></tr></thead>
+                  <tbody>
+                    {f.allocation.map((a) => (
+                      <tr key={a.strategy}>
+                        <td>{a.strategy}</td>
+                        <td>{a.driedLow === a.driedHigh ? a.driedLow : `${a.driedLow}–${a.driedHigh}`}%</td>
+                        <td>{a.unvisitedLow === a.unvisitedHigh ? a.unvisitedLow : `${a.unvisitedLow}–${a.unvisitedHigh}`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="table-note">
+                  Ranking within wards gives up some yield but visits every ward. Shares refer to recorded, unverified labels,
+                  so a real verification survey should also include low-scoring sources to estimate error rates.
+                </p>
+              </div>
+            )}
+
             <div className="insight-card">
               <div className="card-badge info">Recorded location vs boundaries</div>
               <p>
-                {f.location?.insidePalika}% of sources lie inside their recorded palika. Against OpenStreetMap ward polygons,
+                {f.location?.insidePalika}% of sources lie inside their geoBoundaries official palika polygon ({f.location?.insidePalikaWardUnion ?? 95.1}% inside their palika under ward unions). Against the official HRRP/HDX ward polygons,
                 {' '}{f.location?.insideWard}% lie inside their recorded ward and {f.location?.within100m}% within 100 m of it;
-                {' '}{f.location?.adjacentWard}% of the rest fall in a neighbouring ward. In {f.location?.wardsUnderHalf} wards fewer
+                {' '}{f.location?.adjacentWard}% of the rest fall in a neighbouring ward ({f.location?.insideWardOsm ?? 74.9}% inside recorded ward in OpenStreetMap). In {f.location?.wardsUnderHalf} wards fewer
                 than half of the sources fall inside the polygon of the same name, a pattern more consistent with ward numbering
                 that differs between the survey and the map than with GPS error. Turn on <em>Ward boundaries</em> on the map to see them.
               </p>
@@ -363,7 +403,7 @@ export default function Drawer({ isOpen, onClose, data, selectedPalika, onSelect
               </div>
               <div className="credits-meta">
                 <span>Palika boundaries: MoFAGA via geoBoundaries (CC BY-SA 4.0)</span>
-                <span>Ward boundaries: OpenStreetMap contributors (ODbL)</span>
+                <span>Ward boundaries: {credits.wardBoundarySource || 'HRRP Nepal / Survey Department via HDX; OpenStreetMap contributors (ODbL)'}</span>
               </div>
             </div>
 
@@ -372,7 +412,7 @@ export default function Drawer({ isOpen, onClose, data, selectedPalika, onSelect
                 <Globe size={18} className="credits-icon noesis" />
                 <div>
                   <h4>Analysis</h4>
-                  <h5>{(credits.authors || []).join(' & ')} &bull; {credits.organization}</h5>
+                  <h5>{(credits.authors || []).join(', ')} &bull; {credits.organization}</h5>
                 </div>
               </div>
               <p className="credits-body">

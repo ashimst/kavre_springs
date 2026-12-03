@@ -1,14 +1,15 @@
-# Kavre springs: landscape covariates versus survey structure in recorded spring drying
+# Kavre springs: label leakage, calibrated tests of survey structure and verification design
 
 A statistical audit of the open citizen-science spring inventory of Kavrepalanchok, Nepal: 5,689 springs and ponds
 mapped ward by ward in 75 wards of seven municipalities (26.7 % recorded as dried).
 
-The repository turns the published inventory into an **analysis-ready, leakage-audited dataset with 67 label-free
-remote-sensing and terrain covariates**, and asks one data-science question:
+A data-science audit of the open inventory, treated as a labelled dataset. It is not designed as a causal hydrogeological attribution
+and asks three questions:
 
-> When municipalities rely on large, ward-enumerated citizen-science inventories, how much of the recorded drying
-> signal reflects questionnaire design and administrative survey structure, and how much reflects remote-sensing
-> and terrain covariates?
+> 1. Does the questionnaire leak the label, and what predictive skill remains without the leaking fields?
+> 2. Does recorded drying vary by ward beyond smooth spatial structure, under a test whose error rate has been
+>    checked by simulation, and do ward labels agree with mapped boundaries?
+> 3. How should a verification sample be drawn, given the answers?
 
 **One command rebuilds every number, table and figure from the raw inventory, on a CPU, bit for bit.**
 
@@ -39,23 +40,17 @@ physical mechanisms.
 
 | Question | Result |
 |:---|:---|
-| Does questionnaire skip logic leak the outcome? | Yes. 41 of 56 non-outcome raw survey fields exceed the 5-percentage-point missingness-gap screen; one unanswered question predicts drying with ROC-AUC 0.958 |
-| What does each data layer add? | Random forest ROC-AUC 0.638 (base) → 0.683 (+ terrain and catchment indices, water balance, roads) → 0.693 (+ 28 Earth Engine layers; no detectable gain) |
-| How far does prediction transfer? | 0.683 → 0.652 with 2 km buffers → 0.635 for an unseen municipality; kNN label interpolation 0.598 |
-| Does the seasonal-flow record shift the label? | Yes. 63 % of seasonal vs 20 % of perennial sources recorded as dried; the flag lifts ROC-AUC to 0.75 |
-| Do terrain types differ in recorded drying? | Rates vary descriptively (13–40 %), but the association is not significant after shuffling outcomes within 8 km blocks (p = 0.187); ward effects remain the stronger result |
-| Do delineated catchments organise drying? | At 2 km², catchments show no detectable excess over their matched-grid null (ICC 0.122 in 0.116–0.135); wards exceed the tested null families. Separate null comparisons do not establish that wards outperform catchments |
-| Do survey wards? | Yes. Ward ICC 0.132 exceeds all 1,000 draws of rotated grids (max 0.116), contiguous size-matched regions (max 0.106) and regions nested within municipalities (max 0.117), also after covariate adjustment and for springs only; funnel φ = 5.5, 13 of 75 wards outside 99.8 % limits |
-| Pairs of nearby sources | Same ward OR 1.56; same catchment OR 1.11 (n.s.); no upslope/downslope asymmetry |
-| Where is the spatial structure? | Three-way partition: space only −0.001, space ∩ ward 0.035 |
-| Association rules | 3,321 significant, productive rules for drying; 79 % hold within wards; 15 reverse (Simpson-type) |
-| Recalled causes and years | Ward ICC 0.23–0.28 vs 0.03–0.05 within terrain types; Knox 1.61 within wards, no excess across |
-| What survives ward fixed effects? | TPI, ALOS slope position, CHILI and land cover; 2015 PGA does not (only 11 % of its variance lies within wards) |
-| Robustness | Ward signal holds for springs only, perennial sources, perennial springs and correctly located sources |
-| Do complex models help? | No. MLP, Kolmogorov–Arnold and graph neural networks never beat the random forest |
+| Does questionnaire skip logic leak the outcome? | Yes. 41 of 56 non-outcome raw fields differ in missingness by more than 5 percentage points between active and dried sources; raw non-missingness of the earthquake question predicts the label with ROC-AUC 0.967 (cleaned indicator 0.958) |
+| What skill remains without such fields? | Spatially blocked ROC-AUC 0.63–0.64 (base tier), 0.67–0.68 (+ hydrology, water balance, roads), 0.66–0.69 (+ 28 Earth Engine layers; no detectable gain). 0.652 with 2 km buffers, 0.635 for an unseen municipality; within wards 0.64 (0.62 springs only), against 0.51 for label interpolation |
+| Does recorded drying cluster by ward beyond smooth spatial structure? | Yes, on the one statistic that held its nominal level in all nine simulated scenarios (isotropic, covariate-signal and 3:1 anisotropic fields): variation explained by ward indicators beyond 250 Moran eigenvector maps, 2–5 % false rejections (3–7 % with the 62 linearly independent covariates), 97–100 % power. Recorded wards: 0.030, above all 1,000 rotated grids (max 0.024, p = 0.001); with covariates 0.019 vs max 0.017 (p = 0.001). The ward ICC compared directly with reference partitions rejects true nulls in up to 40 % (grids) and 100 % (contiguous regions) of simulations and is reported descriptively |
+| Wards or catchments? | Both cluster drying (ICC 0.132 in wards; 0.161, 0.122 and 0.088 in 0.5, 2 and 10 km² catchments). Count-matched contrasts do not rank them: +0.035 (0.002–0.069) on the observed scale, −0.002 (−0.075 to 0.071) on the latent scale |
+| Recalled causes and years | Ward ICC 0.23–0.28 against 0.13 for drying (latent scale 0.34–0.46 against 0.20); same-year dried pairs within 250 m: Knox ratio 1.61 within wards; across-ward pairs are too few (196) to say whether matching stops at ward boundaries |
+| Do recorded locations match ward boundaries? | 93.3 % of sources lie inside their official palika; 74.7 % inside their HRRP official ward polygon (74.9 % in OpenStreetMap), and six wards appear renumbered (Dhulikhel 1/2, Panchkhal 10–12, Namobuddha 3). On the same 5,606 located sources the calibrated test is clear for recorded wards (p = 0.001) but weak for polygon wards (p = 0.044; p = 0.24 with covariates): the signal follows the survey labels |
+| How should a verification sample be drawn? | One allocation rule for every design: max(2, round(b N_w)) visits per ward, same total for district-wide ranking (574 at 10 %). District-wide top scores select 52 % recorded-dried sources but leave on average 28 of 75 wards unvisited; within-ward ranking 42 %; the mixed design (3/4 top, >= 2 random per ward) 38 % and every ward; random within wards 27 %. In simulations with synthetic true labels the mixed design gives Horvitz–Thompson prevalence with bias <= 0.11 pp, RMSE 2.9–3.4 pp and 94–97 % interval coverage at 10 % |
 
-The data show ward-level structure. They suggest, but do not prove, that collection practice produced it: each ward
-was mapped by its own pair of resource persons, and the published data contain no enumerator ID or visit date.
+The data show ward-level structure in recorded condition. They suggest, but do not prove, that collection practice
+contributes to it: each ward was mapped by its own pair of resource persons, and the published data contain no
+enumerator identifier or visit date. All shares refer to recorded, unverified labels.
 
 **Predictive benchmark** (ROC-AUC, mean ± SD over 5 seeds × 5 spatial folds; `env_hydro` = 39 covariates,
 `env_rich` = 67):
@@ -78,10 +73,11 @@ git clone https://github.com/ashimst/kavre_springs && cd kavre_springs
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt                         # Python 3.12, CPU only
 
-python reproduce_all.py --skip-benchmark                # all analyses, tables and figures (~11 min)
+python reproduce_all.py --skip-benchmark                # all analyses, tables and figures (several hours; the
+                                                        # ward-statistic calibration X29 alone takes about 3 h)
 python reproduce_all.py                                 # also re-run the predictive benchmark (about 1 h more)
 python reproduce_all.py --skip-benchmark --notebooks    # also rebuild and execute the notebooks
-pytest -q                                               # 28 unit tests
+pytest -q                                               # 46 unit tests
 ```
 
 Individual stages can be run on their own, for example `python -m src.figures --only fig5_wards_watersheds` or
@@ -101,14 +97,15 @@ Individual stages can be run on their own, for example `python -m src.figures --
 | 3 | Leakage guard on every feature set (aborts if a predictor leaks) | `src/features.py` |
 | 4 | Predictive benchmark (checkpointed per fold; skipped with `--skip-benchmark`) | `src/benchmark.py` |
 | 5 | Leakage audit tables, unsupervised typology, association rules, spatial and unit-level tests, drivers, robustness | `src/descriptive.py`, `src/unsupervised.py`, `src/pattern_mining.py`, `src/spatial_*.py`, `src/catchment_analysis.py`, `src/drivers_analysis.py`, `src/robustness.py` |
-| 6 | The eight figures, drawn from the result tables | `src/figures.py`, `src/plotstyle.py` |
-| 7 | Benchmark summaries, paired tests and Markdown tables for the analysis record | `src/report.py` |
+| 6 | The paper, supplement and report figures, drawn from the result tables | `src/figures.py`, `src/plotstyle.py` |
+| 7 | Benchmark summaries, paired tests, supplementary and report tables | `src/report.py` |
 | 8 | Manuscript build (only if a local `paper/` folder exists) | `src/build_paper.py` |
 | 9 | Notebooks (only with `--notebooks`) | `notebooks/build_notebooks.py` |
 | 10 | Unit tests | `tests/` |
 
-All outputs land in `results/`: `metrics/` (49 result tables), `figures/` (fig1–fig8), `predictions/` (out-of-fold
-predictions) and `tables/` (`si_tables.md`, per-municipality scores).
+All outputs land in `results/`: `metrics/` (120 result tables), `figures/` (11 figures), `predictions/` (out-of-fold
+predictions) and `tables/` (`si_tables.md`, `technical_report_tables.md`, the table renumbering and per-municipality
+scores). Slow resampling steps are cached in `results/cache/` (git-ignored).
 
 ---
 
@@ -125,7 +122,7 @@ predictions) and `tables/` (`si_tables.md`, per-municipality scores).
 | `data/processed/seismic_features.csv` | 2015 PGA and aftershock exposure | `src/seismic.py` (USGS ShakeMap, ComCat) |
 | `data/processed/hydro_gis_features.csv` | Copernicus GLO-30 D8 link catchments, flow length, Strahler order | `src/hydro_gis.py` |
 | `data/processed/hydro_gis_matched_catchments.csv` | link catchments at the area threshold (6.25 km²) that gives 75 occupied catchments, as many as wards | `src/hydro_gis.py` |
-| `data/processed/boundaries/` | official palika and district boundaries; ward polygons | `src/boundaries.py` (MoFAGA via geoBoundaries, CC BY-SA 4.0); `src/ward_polygons.py` (OpenStreetMap, ODbL) |
+| `data/processed/boundaries/` | official palika and district boundaries; OpenStreetMap ward polygons (analyses); HRRP ward polygons, 135 wards (web map) | `src/boundaries.py` (MoFAGA via geoBoundaries, CC BY-SA 4.0); `src/ward_polygons.py` (OpenStreetMap, ODbL); `src/official_wards.py` (HRRP Nepal via HDX; the source shapefile goes in `data/external/hrrp_wards/`, the converted GeoJSON is versioned) |
 | `data/processed/master_dataset.parquet` | the analysis table | `src/assemble_master.py` |
 | `data/processed/landscape_types.csv` | label-free terrain types | `src/unsupervised.py` |
 
@@ -144,8 +141,7 @@ sources. Ponds and seasonal sources are analysed as sensitivity cases.
 between dried and active sources, and no predictor may be computed from labels (`src/features.check_feature_set`,
 unit-tested).
 
-**Boundaries and locations.** 93.3 % of sources lie inside the official polygon of their recorded palika. Ward
-polygons are not openly available, so the analyses use recorded ward assignments and no ward map is drawn.
+**Boundaries and locations.** 93.3 % of sources lie inside the geoBoundaries official polygon of their recorded palika (95.1 % under ward unions). Recorded wards are audited against both the official 135-ward Nepal shapefile compiled by HRRP Nepal via HDX (74.7 % inside recorded ward) and OpenStreetMap ward relations (74.9 %); all statistical analyses keep the recorded ward because fieldwork was organised by it.
 
 ---
 
@@ -188,7 +184,7 @@ only the first run is slow.
 | `08_recalled_causes` | causes, years, cause-specific AUC, Knox test | Fig. 6 |
 | `09_drivers_and_earthquake` | within-ward covariates, grid fixed effects, collinearity of the joint model (X15), seismic adjustment | Fig. 7 |
 | `10_robustness` | all sensitivity populations, validation distances | Fig. 8 |
-| `11_figures_and_tables` | the nine figures, Fig. S1 and the 62 SI tables | the full set |
+| `11_figures_and_tables` | the paper figures, the 21 supplementary tables and the 54 technical-report tables | the full set |
 
 ---
 
@@ -198,26 +194,28 @@ only the first run is slow.
 data/
   raw/                     ICIMOD inventory (CSV, XLSX)
   processed/               cleaned table, covariate extractions, master table, boundaries
-  external/                downloaded DEM and ShakeMap grids (git-ignored, fetched automatically)
+  external/                downloaded DEM and ShakeMap grids, OSM cache, HRRP shapefile (git-ignored)
 src/
   data_cleaning.py, assemble_master.py        raw inventory -> analysis table
   gee_extraction.py, extract_hydro_catchment_gee.py, extract_enrichment_gee.py, extract_osm_roads.py
                                               covariate extraction (credentials / network; outputs versioned)
   seismic.py, hydro_gis.py, boundaries.py     ShakeMap exposure; DEM routing; official boundaries
-  ward_polygons.py                            OpenStreetMap ward polygons and recorded-ward audit
+  ward_polygons.py, official_wards.py         HRRP official and OpenStreetMap ward-boundary audits
+  latent_icc.py                               latent-scale ICC of a random-intercept logit
+  export_frontend_data.py                     data for the web map in frontend/
   features.py, dataset.py, spatial_splits.py  feature sets and leakage guard; design matrices; spatial CV and LOMO
   models.py, benchmark.py                     the four models; checkpointed benchmark
   unsupervised.py, pattern_mining.py          terrain typology, regions, funnel, recalled ICC; association rules
   spatial_mining.py, spatial_analysis.py      Moran's I; directional test, Knox, ward concordance, MEMs, shaking
   catchment_analysis.py, drivers_analysis.py  catchments vs wards vs grids; within-ward covariates, partitioning
   robustness.py, descriptive.py               nulls, sensitivity subsets, validation distances; causes and timing
-  regions.py, revision_experiments.py         contiguous size-matched placebo partitions; experiments X0-X28
-  figures.py, plotstyle.py                    the nine figures and their shared visual style
-  report.py, build_paper.py                   summaries, paired tests; single-file manuscript build helper
+  regions.py, revision_experiments.py         contiguous size-matched placebo partitions; experiments X0-X34
+  figures.py, plotstyle.py                    paper and report figures and their shared visual style
+  report.py, build_paper.py                   summaries, paired tests, generated tables; manuscript build helper
 notebooks/                 executed notebooks and build_notebooks.py
-results/                   metrics/, figures/, predictions/, tables/
+results/                   metrics/, figures/, predictions/, tables/ (cache/ is git-ignored)
+frontend/                  React web map of the inventory and results
 tests/                     leakage guards, splits, models, statistical building blocks
-docs/experiment_log.md     every experiment, kept or removed, with its result
 reproduce_all.py           one command for everything
 requirements.txt, LICENSE, CITATION.cff, pytest.ini
 ```
@@ -229,22 +227,22 @@ The manuscript sources (`paper/`) are kept locally and are not part of the repos
 ## Reproducibility
 
 - **Bit-for-bit on a CPU.** Every model is seeded independently, so results do not depend on which other models are
-  run. Eigenvector computations use a fixed starting vector. A clean clone reproduces all 49 result tables exactly
+  run. Eigenvector computations use a fixed starting vector. A clean clone reproduces all result tables exactly
   (largest difference 0).
 - **Offline from versioned inputs.** The raw inventory and every covariate extraction are versioned. The DEM,
   ShakeMap grids and official boundaries are public downloads, fetched once and cached.
 - **Pinned environment.** Exact package versions are in `requirements.txt` (Python 3.12.8). No GPU or deep-learning
   stack is needed.
 - **Checks.** `python -m src.assemble_master --check` verifies that the master table rebuilds identically from the
-  raw inventory, and `pytest` runs 28 unit tests covering leakage guards, spatial splits, model determinism and the
+  raw inventory, and `pytest` runs 50 unit tests covering leakage guards, spatial splits, model determinism, official boundaries, and the
   statistical building blocks.
 
 ---
 
 ## Experiments that were tried and removed
 
-Only experiments that change a conclusion, add a significant result or test the research question are kept. The
-rest are documented with their numbers in [`docs/experiment_log.md`](docs/experiment_log.md), among them:
+Only experiments that change a conclusion, add a significant result or test the research question are kept. Among
+those removed:
 
 - **Graph neural networks** (GCN, GraphSAGE, GATv2 on five spring graphs): none beat a graph-free network.
 - **Multilayer perceptron**: equal to logistic regression.
@@ -263,6 +261,7 @@ rest are documented with their numbers in [`docs/experiment_log.md`](docs/experi
 - Ward and survey team are fully confounded by design; ward effects cannot be attributed to enumerators without
   enumerator metadata.
 - Earthquake exposure is an interpolated model product and varies mostly between wards.
+- Calibration simulations used 60 outcomes per scenario from Gaussian random-Fourier fields (isotropic, covariate-signal and 3:1 anisotropic) rather than arbitrary hydrological network dependence; verification error recovery is evaluated under synthetic mislabelling regimes.
 
 ---
 
@@ -278,4 +277,4 @@ If you use this code or the enriched dataset, please cite this work (`CITATION.c
   ponds. *Environmental Challenges* 22, 101394. [doi:10.1016/j.envc.2025.101394](https://doi.org/10.1016/j.envc.2025.101394)
 
 Code is MIT licensed (`LICENSE`). Data derivatives are CC BY 4.0, inherited from the ICIMOD dataset; official
-boundaries are CC BY-SA 4.0 (geoBoundaries); ward polygons are (c) OpenStreetMap contributors, ODbL 1.0.
+boundaries are CC BY-SA 4.0 (geoBoundaries); official ward polygons are from HRRP Nepal via HDX (135 wards in Kavrepalanchok); OpenStreetMap ward relations are (c) OpenStreetMap contributors, ODbL 1.0.

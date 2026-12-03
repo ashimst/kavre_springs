@@ -36,11 +36,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
-from matplotlib.patches import Patch
 
 from src.dataset import load_master
 from src.features import FEATURE_SETS
-from src.plotstyle import C, DIV, SEQ, apply, map_axes, panel_label, save
+from src.plotstyle import DIV, SEQ, C, apply, map_axes, panel_label, save
 
 M = PROJECT_ROOT / "results/metrics"
 F = PROJECT_ROOT / "results/figures"
@@ -391,6 +390,78 @@ def fig5_wards_watersheds():
     save(fig, F / "fig5_wards_watersheds.png")
 
 
+# ----------------------------------------------------------------------------- fig 3 (refocused paper)
+def fig_ward_clustering():
+    """(a) ICC within wards and DEM catchments against size-matched grids; (b) false-rejection rate of three ward
+    statistics against three reference families in simulations without a ward effect (X21/X29); (c) the calibrated
+    statistic on the observed data against 1,000 rotated grids, for recorded wards and official polygon wards (X34)."""
+    ca = pd.read_csv(M / "ca_unit_icc.csv")
+    cal = pd.read_csv(M / "x29_statistic_calibration.csv")
+    x34 = pd.read_csv(M / "x34_confirmatory_ward_tests.csv")
+    obs = pd.concat([x34[(x34.unit == "recorded ward") & (x34["sample"] == "all sources")],
+                     x34[x34.unit == "official polygon ward (HRRP)"]], ignore_index=True)
+    fig, (ax, bx, cx) = plt.subplots(1, 3, figsize=(7.4, 3.3), gridspec_kw={"width_ratios": [1.15, 1.05, 1.0]})
+
+    rows = [("catchment T=0.5 km2", "catchments 0.5 km² (619)", "catchment"),
+            ("catchment T=2 km2", "catchments 2 km² (176)", "catchment"),
+            ("catchment T=10 km2", "catchments 10 km² (52)", "catchment"),
+            ("ward", "wards (75)", "ward")]
+    yy = np.arange(len(rows))[::-1]
+    for yi, (unit, lab, fam) in zip(yy, rows):
+        r = ca[ca.unit == unit].iloc[0]
+        ax.barh(yi, r.grid_icc_q975 - r.grid_icc_q025, left=r.grid_icc_q025, height=0.5, color=C["null"], zorder=1)
+        ax.plot(r.icc, yi, "o", color=C[fam], ms=6, mec="white", mew=0.8, zorder=3)
+    ax.set_yticks(yy)
+    ax.set_yticklabels([r[1] for r in rows], fontsize=6.5)
+    ax.set_xlabel("ICC of recorded drying")
+    ax.grid(axis="y", visible=False)
+    ax.text(0.99, 0.02, "bars: 95% of size-matched grids", transform=ax.transAxes, ha="right", fontsize=5.6,
+            color=C["ink2"])
+    panel_label(ax, "a", "Wards and catchments")
+
+    stats = [("ward ICC", "ward ICC"), ("ward beyond space (MEM fraction)", "ward variation\nbeyond space"),
+             ("pair same-ward term", "pair-model\nward term")]
+    fams = [("rotated matched grids", "grids", C["ward"]), ("contiguous size-matched regions", "regions", C["catchment"]),
+            ("municipality-nested regions", "nested", C["muted"])]
+    null_cal = cal[cal.ward_effect_sd_logit == 0]
+    for i, (stat, _) in enumerate(stats):
+        for j, (fam, flab, col) in enumerate(fams):
+            g = null_cal[(null_cal.statistic == stat) & (null_cal.null_family == fam)].rejection_rate * 100
+            y = len(stats) - 1 - i + (1 - j) * 0.22
+            bx.plot([g.min(), g.max()], [y, y], color=col, lw=2.2, solid_capstyle="round", alpha=0.85)
+            bx.plot(g.median(), y, "o", color=col, ms=3.5, mec="white", mew=0.5,
+                    label=flab if i == 0 else None)
+    bx.axvline(5, color=C["ink2"], ls=(0, (3, 2)), lw=0.9)
+    bx.text(6, -0.55, "nominal 5%", fontsize=5.6, color=C["ink2"], va="center")
+    bx.set_ylim(-0.75, len(stats) - 0.55)
+    bx.set_yticks(range(len(stats))[::-1])
+    bx.set_yticklabels([s[1] for s in stats], fontsize=6.3)
+    bx.set_xlim(-2, 102)
+    bx.set_xlabel("false rejections, no ward effect (%)")
+    bx.grid(axis="y", visible=False)
+    bx.legend(loc="lower right", fontsize=5.8, handlelength=1.0, title="reference", title_fontsize=5.8)
+    panel_label(bx, "b", "Simulated error rates")
+
+    lab = {("recorded ward", "space only (250 MEMs)"): "recorded wards,\nbeyond space",
+           ("recorded ward", "space and 62 full-rank covariates"): "recorded wards,\n+ 62 covariates",
+           ("official polygon ward (HRRP)", "space only (250 MEMs)"): "polygon wards,\nbeyond space",
+           ("official polygon ward (HRRP)", "space and 62 full-rank covariates"): "polygon wards,\n+ 62 covariates"}
+    yy = np.arange(len(obs))[::-1]
+    for yi, r in zip(yy, obs.itertuples()):
+        cx.plot([r.null_mean, r.null_max], [yi, yi], color=C["null"], lw=6, solid_capstyle="butt", zorder=1)
+        cx.plot(r.null_q975, yi, "|", color=C["ink2"], ms=9, mew=1.2, zorder=2)
+        cx.plot(r.obs, yi, "o", color=C["ward"], ms=6, mec="white", mew=0.8, zorder=3)
+    cx.set_yticks(yy)
+    cx.set_yticklabels([lab[(u, c)] for u, c in zip(obs.unit, obs.conditioning)], fontsize=6.0)
+    cx.set_ylim(-0.6, len(obs) - 0.4)
+    cx.set_xlabel("ward increment,\nadjusted pseudo-R²")
+    cx.grid(axis="y", visible=False)
+    cx.set_xlim(0, 1.12 * max(obs.obs.max(), obs.null_max.max()))
+    panel_label(cx, "c", "Calibrated test")
+    fig.tight_layout(w_pad=1.0)
+    save(fig, F / "fig_ward_clustering.png")
+
+
 # ----------------------------------------------------------------------------- fig 6
 def fig6_recalled(df):
     d = df[df.target_dried == 1].copy()
@@ -575,10 +646,19 @@ def fig8_robustness():
 
 def fig9_ward_rate_caterpillar(df):
     """(a) caterpillar plot of the recorded drying rate by recorded ward; (b) share of each recorded ward's sources
-    that lie inside the OpenStreetMap ward polygon of the same name (Table S56)."""
+    that lie inside the ward polygon of the same name (Table S2)."""
     import geopandas as gpd
     from matplotlib.colors import Normalize
-    from src.ward_polygons import WARD_FILE, polygon_ward, recorded_key
+
+    from src.boundaries import PALIKAS
+    from src.ward_polygons import (
+        OFFICIAL_WARD_FILE,
+        OSM_PALIKA,
+        WARD_FILE,
+        load_official_wards,
+        polygon_ward,
+        recorded_key,
+    )
     grouped = (df.assign(ward_id=df.municipality.astype(str) + "_" + df.ward.astype(str))
                .groupby(["ward_id", "municipality", "ward"], as_index=False)
                .agg(n=("target_dried", "size"), dried=("target_dried", "sum")))
@@ -591,9 +671,11 @@ def fig9_ward_rate_caterpillar(df):
     grouped["high"] = center + half
     grouped = grouped.sort_values(["rate", "municipality", "ward"]).reset_index(drop=True)
 
-    wards = gpd.read_file(WARD_FILE)
+    use_official = OFFICIAL_WARD_FILE.exists()
+    wards = load_official_wards() if use_official else gpd.read_file(WARD_FILE)
     key = wards.palika + "-" + wards.ward.astype(str)
-    rec, pw = recorded_key(df), polygon_ward(df, wards)
+    rec = recorded_key(df, PALIKAS if use_official else OSM_PALIKA)
+    pw = polygon_ward(df, wards)
     wards["inside"] = key.map(pd.Series(rec == pw).groupby(rec).mean()).values
     _, pal = palika_layers()
     sv = pal[pal.surveyed]
@@ -615,8 +697,8 @@ def fig9_ward_rate_caterpillar(df):
     ax.tick_params(axis="y", length=0)
     panel_label(ax, "a", "by recorded ward")
 
-    ABBR = {"Bethanchok": "Bt", "Dhulikhel": "Dh", "Namobuddha": "Nb", "Paunauti": "Pn", "Panchkhal": "Pk",
-            "Roshi": "Ro", "Temal": "Te"}
+    ABBR = {"Bethanchok": "Bt", "Bethanchowk": "Bt", "Dhulikhel": "Dh", "Namobuddha": "Nb",
+            "Panauti": "Pn", "Paunauti": "Pn", "Panchkhal": "Pk", "Roshi": "Ro", "Temal": "Te"}
     norm, cmap = Normalize(0, 1), plt.get_cmap("Blues")
     wards.plot(ax=axa, column="inside", cmap=cmap, norm=norm, edgecolor="white", lw=0.35)
     sv.boundary.plot(ax=axa, color=C["ink2"], lw=0.7)
@@ -634,7 +716,9 @@ def fig9_ward_rate_caterpillar(df):
     cb.set_label("share of the recorded ward's sources inside its polygon", fontsize=6.5)
     cb.ax.tick_params(labelsize=6)
     panel_label(axa, "b", "recorded ward vs its polygon")
-    fig.text(0.99, 0.01, "Ward polygons: OpenStreetMap contributors (ODbL); palikas: MoFAGA via geoBoundaries",
+    ward_credit = ("HRRP Nepal via HDX (135-ward layer)" if use_official
+                   else "OpenStreetMap contributors (ODbL)")
+    fig.text(0.99, 0.01, f"Ward polygons: {ward_credit}; palikas: MoFAGA via geoBoundaries",
              fontsize=5.2, color=C["muted"], ha="right")
     fig.tight_layout(w_pad=0.8)
     save(fig, F / "fig9_ward_rates.png")
@@ -678,6 +762,7 @@ def run():
     fig8_robustness()
     figS1_pair_bootstrap()
     fig9_ward_rate_caterpillar(df)
+    fig_ward_clustering()
 
 
 if __name__ == "__main__":

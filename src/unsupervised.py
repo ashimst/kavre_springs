@@ -49,8 +49,8 @@ from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import StandardScaler
 
 from src.catchment_analysis import grid_labels, icc1, matched_grid_null
-from src.features import DYNAMIC_FEATURES, EXPLANATORY_SET, FEATURE_SETS
 from src.dataset import coords_to_metric, load_master
+from src.features import DYNAMIC_FEATURES, EXPLANATORY_SET, FEATURE_SETS
 
 logger = logging.getLogger("unsupervised")
 METRICS = PROJECT_ROOT / "results/metrics"

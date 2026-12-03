@@ -46,11 +46,16 @@ import time
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import (average_precision_score, balanced_accuracy_score, brier_score_loss, f1_score,
-                             roc_auc_score)
+from sklearn.metrics import (
+    average_precision_score,
+    balanced_accuracy_score,
+    brier_score_loss,
+    f1_score,
+    roc_auc_score,
+)
 
-from src.features import check_feature_set
 from src.dataset import design_matrix, load_master
+from src.features import check_feature_set
 from src.models import get_models, knn_label_predict
 from src.spatial_splits import leave_one_municipality_out, spatial_block_kfold
 

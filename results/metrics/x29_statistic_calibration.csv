@@ -1,0 +1,55 @@
+statistic,spatial_length_m,ward_effect_sd_logit,null_family,n_simulations,n_null_partitions,rejection_rate,rejection_ci_low,rejection_ci_high
+pair same-ward term,500.0,0.0,contiguous size-matched regions,60,50,0.43333333333333335,0.30588142684217273,0.5675903464453843
+ward ICC,500.0,0.0,contiguous size-matched regions,60,50,0.9833333333333333,0.910600949942513,0.999578125547658
+ward beyond space (MEM fraction),500.0,0.0,contiguous size-matched regions,60,50,0.6333333333333333,0.49896928235629273,0.754059389562713
+pair same-ward term,500.0,0.0,municipality-nested regions,60,50,0.3333333333333333,0.2168694454311703,0.4668726747428306
+ward ICC,500.0,0.0,municipality-nested regions,60,50,0.5833333333333334,0.4488377977540119,0.7093193335295773
+ward beyond space (MEM fraction),500.0,0.0,municipality-nested regions,60,50,0.4666666666666667,0.3366991362504523,0.6000350974156975
+pair same-ward term,500.0,0.0,rotated matched grids,60,50,0.016666666666666666,0.00042187445234200883,0.08939905005748702
+ward ICC,500.0,0.0,rotated matched grids,60,50,0.36666666666666664,0.24594061043728702,0.5010307176437072
+ward beyond space (MEM fraction),500.0,0.0,rotated matched grids,60,50,0.05,0.010432329644348225,0.1392432467210728
+pair same-ward term,500.0,0.75,contiguous size-matched regions,60,50,0.5333333333333333,0.3999649025843027,0.6633008637495477
+ward ICC,500.0,0.75,contiguous size-matched regions,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),500.0,0.75,contiguous size-matched regions,60,50,1.0,0.9403705077138331,1.0
+pair same-ward term,500.0,0.75,municipality-nested regions,60,50,0.4666666666666667,0.3366991362504523,0.6000350974156975
+ward ICC,500.0,0.75,municipality-nested regions,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),500.0,0.75,municipality-nested regions,60,50,1.0,0.9403705077138331,1.0
+pair same-ward term,500.0,0.75,rotated matched grids,60,50,0.35,0.23132642214846008,0.48402800937056706
+ward ICC,500.0,0.75,rotated matched grids,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),500.0,0.75,rotated matched grids,60,50,0.9833333333333333,0.910600949942513,0.999578125547658
+pair same-ward term,2000.0,0.0,contiguous size-matched regions,60,50,0.4,0.27562157873553494,0.5345945626885723
+ward ICC,2000.0,0.0,contiguous size-matched regions,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),2000.0,0.0,contiguous size-matched regions,60,50,0.5166666666666667,0.38394601733159683,0.6476870699978736
+pair same-ward term,2000.0,0.0,municipality-nested regions,60,50,0.3333333333333333,0.2168694454311703,0.4668726747428306
+ward ICC,2000.0,0.0,municipality-nested regions,60,50,0.9,0.7949422632919361,0.962408730891434
+ward beyond space (MEM fraction),2000.0,0.0,municipality-nested regions,60,50,0.26666666666666666,0.1607464515904153,0.39661034002549556
+pair same-ward term,2000.0,0.0,rotated matched grids,60,50,0.13333333333333333,0.05936442270535719,0.24592222113041992
+ward ICC,2000.0,0.0,rotated matched grids,60,50,0.15,0.07095619525709115,0.26574044775729516
+ward beyond space (MEM fraction),2000.0,0.0,rotated matched grids,60,50,0.016666666666666666,0.00042187445234200883,0.08939905005748702
+pair same-ward term,2000.0,0.75,contiguous size-matched regions,60,50,0.55,0.416119145633216,0.6787784765366431
+ward ICC,2000.0,0.75,contiguous size-matched regions,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),2000.0,0.75,contiguous size-matched regions,60,50,1.0,0.9403705077138331,1.0
+pair same-ward term,2000.0,0.75,municipality-nested regions,60,50,0.55,0.416119145633216,0.6787784765366431
+ward ICC,2000.0,0.75,municipality-nested regions,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),2000.0,0.75,municipality-nested regions,60,50,1.0,0.9403705077138331,1.0
+pair same-ward term,2000.0,0.75,rotated matched grids,60,50,0.4,0.27562157873553494,0.5345945626885723
+ward ICC,2000.0,0.75,rotated matched grids,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),2000.0,0.75,rotated matched grids,60,50,1.0,0.9403705077138331,1.0
+pair same-ward term,8000.0,0.0,contiguous size-matched regions,60,50,0.2,0.10784112252436195,0.32330042380129065
+ward ICC,8000.0,0.0,contiguous size-matched regions,60,50,0.65,0.5159719906294331,0.76867357785154
+ward beyond space (MEM fraction),8000.0,0.0,contiguous size-matched regions,60,50,0.18333333333333332,0.0952358229165638,0.3043960547407762
+pair same-ward term,8000.0,0.0,municipality-nested regions,60,50,0.21666666666666667,0.12071602446269676,0.3419561787346524
+ward ICC,8000.0,0.0,municipality-nested regions,60,50,0.2,0.10784112252436195,0.32330042380129065
+ward beyond space (MEM fraction),8000.0,0.0,municipality-nested regions,60,50,0.08333333333333333,0.027613310337426405,0.1838577833765858
+pair same-ward term,8000.0,0.0,rotated matched grids,60,50,0.13333333333333333,0.05936442270535719,0.24592222113041992
+ward ICC,8000.0,0.0,rotated matched grids,60,50,0.016666666666666666,0.00042187445234200883,0.08939905005748702
+ward beyond space (MEM fraction),8000.0,0.0,rotated matched grids,60,50,0.016666666666666666,0.00042187445234200883,0.08939905005748702
+pair same-ward term,8000.0,0.75,contiguous size-matched regions,60,50,0.5666666666666667,0.43240965355461564,0.6941185731578272
+ward ICC,8000.0,0.75,contiguous size-matched regions,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),8000.0,0.75,contiguous size-matched regions,60,50,1.0,0.9403705077138331,1.0
+pair same-ward term,8000.0,0.75,municipality-nested regions,60,50,0.5166666666666667,0.38394601733159683,0.6476870699978736
+ward ICC,8000.0,0.75,municipality-nested regions,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),8000.0,0.75,municipality-nested regions,60,50,1.0,0.9403705077138331,1.0
+pair same-ward term,8000.0,0.75,rotated matched grids,60,50,0.4166666666666667,0.2906806664704227,0.5511622022459879
+ward ICC,8000.0,0.75,rotated matched grids,60,50,1.0,0.9403705077138331,1.0
+ward beyond space (MEM fraction),8000.0,0.75,rotated matched grids,60,50,1.0,0.9403705077138331,1.0

@@ -106,12 +106,13 @@ polygon of their recorded palika?"""),
         code("""from src.boundaries import run as audit_boundaries
 audit_boundaries()
 table("boundary_agreement.csv")"""),
-        md("""Ward polygons come from OpenStreetMap (admin_level=9 relations, ODbL), not from an official release.
-How many sources lie inside the polygon of their recorded ward, and where do the others fall?"""),
+        md("""Ward polygons are checked against both the official 135-ward HRRP Nepal / HDX shapefile (`data/processed/boundaries/kavre_wards_official.geojson`)
+and OpenStreetMap relations (`admin_level=9`, ODbL). How many sources lie inside the polygon of their recorded ward, and where do the others fall?"""),
         code("""from src.ward_polygons import run as audit_wards
 audit_wards()
+display(table("ward_boundary_agreement_official.csv"))
 display(table("ward_boundary_agreement.csv"))
-c = table("ward_label_crosstab.csv")
+c = table("ward_label_crosstab_official.csv")
 c[c.recorded_ward.isin(["Dhulikhel-1", "Dhulikhel-2", "Panchkhal-10", "Panchkhal-11", "Panchkhal-12"])]"""),
         md("""## Skip logic in the raw questionnaire
 The form had seven modules for active sources and four for dried ones, so the *missingness* of many raw
@@ -346,6 +347,14 @@ x = table("x28_latent_icc.csv")
 display(x[["block", "subset", "outcome", "unit", "null", "observed_obs", "observed_n_exceed", "latent_obs",
            "latent_null_max", "latent_n_exceed", "latent_p_one_sided"]])
 table("x28_latent_icc_contrasts.csv")"""),
+        md("""## Which ward statistics are calibrated? (X29)
+X29 extends the null-calibration simulation to the variation explained by wards beyond 250 Moran eigenvector
+maps and to the pair-model ward term, then computes the calibrated statistic on the observed data."""),
+        code("""run_experiments(only=["X29"])
+c = table("x29_statistic_calibration.csv")
+display(c.pivot_table(index=["statistic", "null_family"], columns=["ward_effect_sd_logit", "spatial_length_m"],
+                      values="rejection_rate").round(2))
+table("x29_observed_mem_fraction.csv")"""),
         code("""run_experiments(only=["X26"])
 x = table("x26_ward_polygon_icc.csv")
 display(x[["unit", "sample", "n_sources", "outcome", "null", "obs", "null_q975", "null_max", "p_one_sided"]])
@@ -473,6 +482,12 @@ covariates whose interval excludes zero, this compares the joint coefficient wit
 the covariate enters alone (with ward indicators), and reports its strongest correlate and variance
 inflation factor."""),
         code("""table("x15_joint_model_collinearity.csv")"""),
+        md("""## Choosing a field-verification sample (X30)
+Four ways of picking 10% of sources for field verification, compared on the out-of-fold scores: random,
+district-wide top 10%, top 10% within each ward, and the leaky reference model. Shares refer to recorded,
+unverified labels."""),
+        code("""run_experiments(only=["X30"])
+table("x30_verification_allocation.csv")"""),
         md("""## Full-rank covariate set (X27)
 The 65-covariate set has rank 62: shrub cover is constant and the WorldCover fractions and ownership
 classes each sum to one. X27 drops one column of each and recomputes the residual ward ICC, the
@@ -512,8 +527,9 @@ print(f"ward ICC {icc1(y, ward):.3f}; 50 contiguous placebo partitions: "
     # ------------------------------------------------------------------ 11
     "11_figures_and_tables.ipynb": [
         md("""# 11 · Figures, supplementary tables and the reproducibility check
-The eight main figures and one supplementary figure are drawn from `results/metrics` by `src/figures.py`; the 41 supplementary
-tables (and their LaTeX version `paper/si_tables.tex`) by `src/report.py`. Running this notebook last
+The five main figures and one supplementary figure (plus the additional technical-report figures) are drawn from `results/metrics` by `src/figures.py`;
+the 19 generated supplementary tables (`21` total in `supplement.tex`) and 53 generated technical-report tables (`54` total in `technical_report.tex`, along with
+`paper/si_tables.tex` and `paper/tr_tables.tex`) are built by `src/report.py`. Running this notebook last
 regenerates all of them from whatever the earlier notebooks computed, which is the same end state as
 `python reproduce_all.py`."""),
         code(SETUP),

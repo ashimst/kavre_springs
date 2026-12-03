@@ -3,7 +3,13 @@
 import numpy as np
 import pandas as pd
 
-from src.regions import contiguity_graph, grow_partition, nested_partition, sample_partitions, verify
+from src.regions import (
+    contiguity_graph,
+    grow_partition,
+    nested_partition,
+    sample_partitions,
+    verify,
+)
 
 
 def _cloud(n=900, seed=0):

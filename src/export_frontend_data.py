@@ -55,17 +55,30 @@ def _rate_table(df, col, order=None):
 
 
 def _calibrated_test():
-    """Ward variation beyond smooth spatial structure against rotated grids (X29) and its simulated error rates."""
+    """Ward variation beyond smooth spatial structure against rotated grids (X34) and simulated error rates (X29, X31)."""
     cal = pd.read_csv(M / "x29_statistic_calibration.csv")
     mem = cal[(cal.statistic.str.startswith("ward beyond space")) & (cal.null_family == "rotated matched grids")]
-    obs = pd.read_csv(M / "x29_observed_mem_fraction.csv").set_index("conditioning")
-    space, both = obs.iloc[0], obs.iloc[1]
+    x34 = pd.read_csv(M / "x34_confirmatory_ward_tests.csv")
+    obs = x34[(x34.unit == "recorded ward") & (x34["sample"] == "all sources")].set_index("conditioning")
+    space, both = obs.loc["space only (250 MEMs)"], obs.loc["space and 62 full-rank covariates"]
+    ext_path = M / "x31_calibration_extensions.csv"
+    ext_stats = {}
+    if ext_path.exists():
+        ext = pd.read_csv(ext_path)
+        es = ext[ext.statistic == "ward beyond space + 62 covariates"]
+        mem_ext = ext[(ext.statistic == "ward beyond space (MEM fraction)") & (ext.field_type != "isotropic")]
+        ext_stats = {
+            "covFalseRejectLow": _r(100 * es[es.ward_effect_sd_logit == 0].rejection_rate.min(), 1),
+            "covFalseRejectHigh": _r(100 * es[es.ward_effect_sd_logit == 0].rejection_rate.max(), 1),
+            "covPowerLow": _r(100 * es[es.ward_effect_sd_logit > 0].rejection_rate.min(), 1),
+            "extMemFalseRejectHigh": _r(100 * mem_ext[mem_ext.ward_effect_sd_logit == 0].rejection_rate.max(), 1),
+        }
     return {"falseRejectLow": _r(100 * mem[mem.ward_effect_sd_logit == 0].rejection_rate.min(), 0),
             "falseRejectHigh": _r(100 * mem[mem.ward_effect_sd_logit == 0].rejection_rate.max(), 0),
             "powerLow": _r(100 * mem[mem.ward_effect_sd_logit > 0].rejection_rate.min(), 0),
             "wardSpace": _r(space.obs), "gridMaxSpace": _r(space.null_max), "exceedSpace": int(space.n_exceed),
             "wardCovariates": _r(both.obs), "gridMaxCovariates": _r(both.null_max), "exceedCovariates": int(both.n_exceed),
-            "nGrids": int(space.n_null)}
+            "nGrids": int(space.n_null), **ext_stats}
 
 
 def _allocation():
@@ -183,7 +196,10 @@ def build():
     within = pd.read_csv(M / "x2_within_ward_auc.csv").query("feature_set == 'env_hydro' and buffer_m == 0")
     within = within[within.model.isin(["Logistic Regression", "Random Forest", "CatBoost"])]
     pal_agree = pd.read_csv(M / "boundary_agreement.csv").set_index("palika").loc["all"]
-    ward_agree = pd.read_csv(M / "ward_boundary_agreement.csv").set_index("palika").loc["all"]
+    osm_ward_agree = pd.read_csv(M / "ward_boundary_agreement.csv").set_index("palika").loc["all"]
+    off_agree_path = M / "ward_boundary_agreement_official.csv"
+    ward_agree = (pd.read_csv(off_agree_path).set_index("palika").loc["all"]
+                  if OFFICIAL_WARD_FILE.exists() and off_agree_path.exists() else osm_ward_agree)
     lat = pd.read_csv(M / "x28_latent_icc.csv")
     con = pd.read_csv(M / "x28_latent_icc_contrasts.csv")
     reduced = pd.read_csv(M / "x22_reduced_covariates.csv")
@@ -217,17 +233,22 @@ def build():
                 "beta": _r(t.coef_per_sd, 2), "low": _r(t.ci_low, 2), "high": _r(t.ci_high, 2)}
                for t in within_ward.itertuples()]
 
+    raw_eq = pd.read_csv(M / "x0_raw_field_audit.csv").set_index("field").loc["Any impact due to 2015 earthquake?", "missingness_only_auc"]
     findings = {
         "skipLogic": {"fields": int(audit.n_fields), "outcomeDependent": int(audit.n_outcome_dependent),
-                      "completionIndicatorAuc": _r(single.get("earthquake_impact_known"))},
+                      "completionIndicatorAuc": _r(single.get("earthquake_impact_known")),
+                      "rawMissingnessAuc": _r(raw_eq)},
         "prediction": {"aucLow": _r(tab.roc_auc_mean.min(), 2), "aucHigh": _r(tab.roc_auc_mean.max(), 2),
                        "withinWardLow": _r(within.within_ward_auc.min(), 2),
                        "withinWardHigh": _r(within.within_ward_auc.max(), 2)},
         "location": {"insidePalika": _r(100 * pal_agree.inside_recorded_palika, 1),
+                     "insidePalikaWardUnion": _r(100 * ward_agree.inside_recorded_palika, 1),
                      "insideWard": _r(100 * ward_agree.inside_recorded_ward, 1),
+                     "insideWardOsm": _r(100 * osm_ward_agree.inside_recorded_ward, 1),
                      "within100m": _r(100 * ward_agree.within_100m_of_recorded_ward, 1),
                      "adjacentWard": _r(100 * ward_agree.outside_in_adjacent_ward, 1),
-                     "wardsUnderHalf": int(ward_agree.wards_under_50pct_inside)},
+                     "wardsUnderHalf": int(ward_agree.wards_under_50pct_inside),
+                     "wardSource": "HRRP official" if OFFICIAL_WARD_FILE.exists() and off_agree_path.exists() else "OpenStreetMap"},
         "icc": {"units": unit_rows, "references": fam_rows, "contrasts": contrasts},
         "withinWardDrivers": drivers,
         "calibrated": _calibrated_test(),
@@ -246,7 +267,9 @@ def build():
             "dataProvider": "International Centre for Integrated Mountain Development (ICIMOD)",
             "dataTitle": "Status of Springs in Seven Municipalities of Kavre, Nepal",
             "dataDoi": "https://doi.org/10.26066/RDS.1974131", "dataLicence": "CC BY 4.0",
-            "authors": ["Ashim Shrestha", "Kushal Kunwar"],
+            "authors": ["Ashim Shrestha", "Kushal Kunwar", "Manoj Shakya"],
+            "wardBoundarySource": ("HRRP Nepal via HDX (135 official wards); cross-checked with OpenStreetMap (ODbL)"
+                                   if OFFICIAL_WARD_FILE.exists() else "OpenStreetMap contributors (ODbL)"),
             "organization": "Noesis Frameworks", "orgUrl": "https://noesisframeworks.com",
             "githubUrl": "https://github.com/ashimst/kavre_springs", "userGithub": "https://github.com/ashimst",
         },

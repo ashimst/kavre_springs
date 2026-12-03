@@ -4,8 +4,13 @@ import numpy as np
 import pytest
 
 from src.catchment_analysis import icc1
-from src.revision_experiments import (_block_jackknife_icc_difference, _contrast_row, _resample_blocks, _vif,
-                                      dyadic_robust_cov)
+from src.revision_experiments import (
+    _block_jackknife_icc_difference,
+    _contrast_row,
+    _resample_blocks,
+    _vif,
+    dyadic_robust_cov,
+)
 
 
 def test_contrast_is_the_paired_difference_of_the_draws():

@@ -40,8 +40,8 @@ from scipy.special import xlogy
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
-from src.features import explanatory_columns
 from src.dataset import coords_to_metric, load_master
+from src.features import explanatory_columns
 from src.spatial_splits import grid_block_ids
 
 logger = logging.getLogger("spatial_analysis")
@@ -118,7 +118,6 @@ def directional_test(df, coords, radius=300.0, dz_min=5.0, max_nb=20, n_perm=N_P
     rng = rng or np.random.default_rng(SEED)
     y = df.target_dried.to_numpy().astype(float)
     z = df.elevation_m.fillna(df.elevation_m.median()).to_numpy()
-    n = len(y)
     d, idx = cKDTree(coords).query(coords, k=max_nb + 1, distance_upper_bound=radius)
     idx, d = idx[:, 1:], d[:, 1:]
     valid = np.isfinite(d)
@@ -206,7 +205,6 @@ def ward_concordance(df, coords, blocks, n_boot=300, rng=None):
     dist = np.linalg.norm(coords[i] - coords[j], axis=1)
     same = ward[i] == ward[j]
     conc = (y[i] == y[j]).astype(float)
-    both_dried = ((y[i] == 1) & (y[j] == 1)).astype(float)
     pb = blocks[i]
     bins = [(0, 100), (100, 200), (200, 400)]
     rows = []

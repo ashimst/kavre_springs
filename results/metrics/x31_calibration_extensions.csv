@@ -1,0 +1,37 @@
+field_type,length_parallel_m,length_perp_m,angle_deg,ward_effect_sd_logit,statistic,null_family,n_simulations,n_null_partitions,rejection_rate,rejection_ci_low,rejection_ci_high
+isotropic,500.0,500.0,0.0,0.0,ward ICC,rotated matched grids,60,50,0.4,0.2756215787355349,0.5345945626885723
+isotropic,500.0,500.0,0.0,0.0,ward beyond space (MEM fraction),rotated matched grids,60,50,0.05,0.0104323296443482,0.1392432467210728
+isotropic,500.0,500.0,0.0,0.0,ward beyond space + 62 covariates,rotated matched grids,60,50,0.05,0.0104323296443482,0.1392432467210728
+isotropic,500.0,500.0,0.0,0.75,ward ICC,rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+isotropic,500.0,500.0,0.0,0.75,ward beyond space (MEM fraction),rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+isotropic,500.0,500.0,0.0,0.75,ward beyond space + 62 covariates,rotated matched grids,60,50,0.9833333333333332,0.910600949942513,0.999578125547658
+isotropic,2000.0,2000.0,0.0,0.0,ward ICC,rotated matched grids,60,50,0.2333333333333333,0.133837343888848,0.3603827871057576
+isotropic,2000.0,2000.0,0.0,0.0,ward beyond space (MEM fraction),rotated matched grids,60,50,0.0333333333333333,0.0040626246420934,0.1152810444192516
+isotropic,2000.0,2000.0,0.0,0.0,ward beyond space + 62 covariates,rotated matched grids,60,50,0.0666666666666666,0.0184617775758815,0.1619867551977289
+isotropic,2000.0,2000.0,0.0,0.75,ward ICC,rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+isotropic,2000.0,2000.0,0.0,0.75,ward beyond space (MEM fraction),rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+isotropic,2000.0,2000.0,0.0,0.75,ward beyond space + 62 covariates,rotated matched grids,60,50,0.9833333333333332,0.910600949942513,0.999578125547658
+isotropic,8000.0,8000.0,0.0,0.0,ward ICC,rotated matched grids,60,50,0.0166666666666666,0.000421874452342,0.089399050057487
+isotropic,8000.0,8000.0,0.0,0.0,ward beyond space (MEM fraction),rotated matched grids,60,50,0.0333333333333333,0.0040626246420934,0.1152810444192516
+isotropic,8000.0,8000.0,0.0,0.0,ward beyond space + 62 covariates,rotated matched grids,60,50,0.05,0.0104323296443482,0.1392432467210728
+isotropic,8000.0,8000.0,0.0,0.75,ward ICC,rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+isotropic,8000.0,8000.0,0.0,0.75,ward beyond space (MEM fraction),rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+isotropic,8000.0,8000.0,0.0,0.75,ward beyond space + 62 covariates,rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+isotropic + covariate signal,2000.0,2000.0,0.0,0.0,ward ICC,rotated matched grids,60,50,0.2166666666666666,0.1207160244626967,0.3419561787346524
+isotropic + covariate signal,2000.0,2000.0,0.0,0.0,ward beyond space (MEM fraction),rotated matched grids,60,50,0.0166666666666666,0.000421874452342,0.089399050057487
+isotropic + covariate signal,2000.0,2000.0,0.0,0.0,ward beyond space + 62 covariates,rotated matched grids,60,50,0.05,0.0104323296443482,0.1392432467210728
+isotropic + covariate signal,2000.0,2000.0,0.0,0.75,ward ICC,rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+isotropic + covariate signal,2000.0,2000.0,0.0,0.75,ward beyond space (MEM fraction),rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+isotropic + covariate signal,2000.0,2000.0,0.0,0.75,ward beyond space + 62 covariates,rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+"anisotropic 3:1 (long axis NNE-SSW, across strike)",3464.1,1154.7,120.0,0.0,ward ICC,rotated matched grids,60,50,0.3666666666666666,0.245940610437287,0.5010307176437072
+"anisotropic 3:1 (long axis NNE-SSW, across strike)",3464.1,1154.7,120.0,0.0,ward beyond space (MEM fraction),rotated matched grids,60,50,0.0333333333333333,0.0040626246420934,0.1152810444192516
+"anisotropic 3:1 (long axis NNE-SSW, across strike)",3464.1,1154.7,120.0,0.0,ward beyond space + 62 covariates,rotated matched grids,60,50,0.05,0.0104323296443482,0.1392432467210728
+"anisotropic 3:1 (long axis NNE-SSW, across strike)",3464.1,1154.7,120.0,0.75,ward ICC,rotated matched grids,60,50,0.9833333333333332,0.910600949942513,0.999578125547658
+"anisotropic 3:1 (long axis NNE-SSW, across strike)",3464.1,1154.7,120.0,0.75,ward beyond space (MEM fraction),rotated matched grids,60,50,0.9833333333333332,0.910600949942513,0.999578125547658
+"anisotropic 3:1 (long axis NNE-SSW, across strike)",3464.1,1154.7,120.0,0.75,ward beyond space + 62 covariates,rotated matched grids,60,50,0.9833333333333332,0.910600949942513,0.999578125547658
+"anisotropic 3:1 (long axis WNW-ESE, along strike)",3464.1,1154.7,30.0,0.0,ward ICC,rotated matched grids,60,50,0.1166666666666666,0.0482148418713419,0.2257161531456482
+"anisotropic 3:1 (long axis WNW-ESE, along strike)",3464.1,1154.7,30.0,0.0,ward beyond space (MEM fraction),rotated matched grids,60,50,0.0333333333333333,0.0040626246420934,0.1152810444192516
+"anisotropic 3:1 (long axis WNW-ESE, along strike)",3464.1,1154.7,30.0,0.0,ward beyond space + 62 covariates,rotated matched grids,60,50,0.0333333333333333,0.0040626246420934,0.1152810444192516
+"anisotropic 3:1 (long axis WNW-ESE, along strike)",3464.1,1154.7,30.0,0.75,ward ICC,rotated matched grids,60,50,1.0,0.9403705077138332,1.0
+"anisotropic 3:1 (long axis WNW-ESE, along strike)",3464.1,1154.7,30.0,0.75,ward beyond space (MEM fraction),rotated matched grids,60,50,0.9666666666666668,0.8847189555807483,0.9959373753579064
+"anisotropic 3:1 (long axis WNW-ESE, along strike)",3464.1,1154.7,30.0,0.75,ward beyond space + 62 covariates,rotated matched grids,60,50,0.9666666666666668,0.8847189555807483,0.9959373753579064

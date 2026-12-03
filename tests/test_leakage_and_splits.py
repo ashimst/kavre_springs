@@ -7,9 +7,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.features import (EARTHQUAKE_LEAKY, FEATURE_SETS, FORBIDDEN_FEATURES, PRIMARY_FEATURE_SET,
-                          check_feature_set)
 from src.dataset import design_matrix, load_master
+from src.features import (
+    EARTHQUAKE_LEAKY,
+    FEATURE_SETS,
+    FORBIDDEN_FEATURES,
+    PRIMARY_FEATURE_SET,
+    check_feature_set,
+)
 from src.spatial_splits import leave_one_municipality_out, spatial_block_kfold
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -1,0 +1,5 @@
+unit,sample,n_units,units_not_connected_on_source_graph,median_polygon_neighbours
+official polygon ward (HRRP),sources inside a surveyed HRRP ward polygon,75,38,
+recorded ward,sources inside a surveyed HRRP ward polygon,75,43,
+recorded ward,sources inside their recorded HRRP ward polygon,74,15,
+official polygon ward (HRRP),ward polygons (physical geometries),75,0,5.0

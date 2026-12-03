@@ -76,6 +76,39 @@ X28 Latent-scale ICC. Every ward and unit ICC test is repeated with the latent-s
     sources and springs; recalled attributes among dried sources; wards against DEM catchments at three thresholds
     and the count-matched system (rotated grids; jackknife differences); and the five sensitivity populations
     against 200 grids and 200 contiguous regions.
+X29 Calibration of the other ward statistics. The X21 simulation (spatial Gaussian-feature fields with and without a
+    ward random effect, at the observed prevalence) is extended to the two statistics that condition on space in
+    other ways: the "ward beyond space" variation fraction, adjR2(MEM + unit) - adjR2(MEM) with the 250 Moran
+    eigenvector maps of the real analysis, and the same-unit term of the 100-400 m pair model (with the 2 km2
+    catchment and log distance). Each statistic for the wards is compared with the same statistic for reference
+    partitions (rotated grids, contiguous regions, municipality-nested regions), and the rejection rate at
+    nominal 5% is reported, together with the ward ICC on the same simulated outcomes. The statistic that proves
+    calibrated (the MEM-conditioned fraction against rotated grids) is then computed for the observed outcome,
+    without and with the 65 environmental covariates, against 1,000 rotated grids (x29_observed_mem_fraction.csv).
+X30 Allocating a field-verification sample. With a budget of 10% of sources, four ways of choosing which sources to
+    visit are compared on the out-of-fold scores: random selection; the district-wide top 10% of leak-free model
+    scores (env_hydro, spatial CV); the top 10% within each ward; and the district-wide top 10% of the leaky
+    reference model. Reported per model and seed: share of selected sources recorded as dried, lift over the base
+    rate, number of wards with no selected source, and the share of the sample drawn from the ten wards with the
+    highest recorded rates. Recorded labels are unverified, so the share recorded as dried is not a verification yield.
+    A design scan (x30_verification_design_scan.csv) repeats the comparison at budgets of 5, 10 and 20% for four
+    designs under one allocation rule (MIN_WARD_VISITS, ward_visits, mixed_split): each ward gets
+    m_w = max(2, round(b N_w)) visits; designs are district-wide top scores (same total visits), top scores within
+    each ward, a mixed design taking min(m_w - 2, round(0.75 m_w)) top-scored visits and >= 2 random visits from the
+    rest of the ward, and a random sample within each ward.
+X31 Covariate-adjusted and anisotropic spatial calibration. Extends X29 using full-rank 62-covariate adjustment and
+    Newton-Cholesky logistic fits to evaluate false-rejection and detection rates of R2_ESW - R2_ES alongside
+    R2_SW - R2_S and ward ICC against rotated grids across: (a) isotropic pure spatial fields (L = 0.5, 2, 8 km),
+    (b) environment + spatial fields, and (c) 3:1 anisotropic spatial fields along and across the NW-SE strike.
+X32 Official HRRP ward-polygon ICC and connectivity. Repeats the core X26 polygon-assigned ward ICC, jackknife
+    contrast, and 10-NN source-graph connectivity check using the 75 surveyed HRRP/HDX official ward polygons
+    (including latent-scale ICC).
+X33 Horvitz-Thompson verification estimator evaluation. Under the X30 allocation rule, evaluates district prevalence
+    recovery, 95% CI coverage (exact stratified SRSWOR variance, >= 2 random draws per ward) and low-score
+    false-negative recovery for the four designs, three synthetic label-error regimes and budgets of 5, 10 and 20%.
+X34 Confirmatory ward tests. The calibrated statistic (ward variation beyond 250 Moran eigenvector maps, alone and
+    with the 62 full-rank covariates) against 1,000 rotated grids, using the estimator validated in X31, for recorded
+    wards (all sources) and for recorded and official HRRP polygon wards on the sources inside a surveyed polygon.
 
 Outputs: results/metrics/x*_*.csv
 Usage:   python -m src.revision_experiments [--only X1 X2 ...]
@@ -108,10 +141,8 @@ from src.catchment_analysis import grid_labels, icc1, matched_grid_null
 from src.dataset import coords_to_metric, design_matrix, load_master
 from src.features import (
     CLIMATE,
-    ENRICHMENT,
     FEATURE_SETS,
     HYDRO_CATCHMENT,
-    LOCATION,
     ROAD_FEATURES,
     SURVEY_STRUCTURAL,
     TERRAIN,
@@ -227,6 +258,9 @@ def tier_increments():
 # ----------------------------------------------------------------------------- X2
 def within_ward_auc(df):
     preds = pd.read_parquet(PRED / "test_predictions_main.parquet")
+    forest = METRICS / "x17_random_forest_oof.parquet"
+    if forest.exists():
+        preds = pd.concat([preds, pd.read_parquet(forest)], ignore_index=True)
     ward = pd.Series(_ward(df), index=df.id)
     rows = []
     for (model, fs, buf), g in preds.groupby(["model", "feature_set", "buffer_m"]):
@@ -384,6 +418,7 @@ def placebo_partition(df, coords, n_grid=100, n_region=100):
 def partition_geometry(df, coords, n=100):
     """Compare within-unit spatial extent of wards with the three reference families."""
     from scipy.spatial.distance import pdist
+
     from src.regions import contiguity_graph, sample_partitions, verify
 
     ward = _ward(df)
@@ -661,6 +696,7 @@ def calibrate_ward_nulls(df, coords, n_sim=100, n_null=100):
     """Check one-sided ward-ICC null rejection under spatial fields with/without ward-level effects."""
     from scipy.optimize import brentq
     from scipy.special import expit
+
     from src.regions import sample_partitions
 
     ward = _ward(df)
@@ -825,6 +861,9 @@ def _holm(p_values):
 def within_ward_auc_block_bootstrap(df, n_boot=1000):
     """Block-bootstrap CIs for the within-ward AUC of spatial-CV out-of-fold predictions."""
     preds = pd.read_parquet(PRED / "test_predictions_main.parquet")
+    forest = METRICS / "x17_random_forest_oof.parquet"
+    if forest.exists():
+        preds = pd.concat([preds, pd.read_parquet(forest)], ignore_index=True)
     preds = preds[(preds.feature_set == "env_hydro") & (preds.buffer_m == 0)]
     ward_by_id = pd.Series(_ward(df), index=df.id)
     block_by_id = pd.Series(
@@ -862,6 +901,7 @@ def ascertainment_checks(df, coords, n_null=1000, n_boot=1000):
     import geopandas as gpd
     from scipy.sparse import csr_matrix
     from scipy.sparse.csgraph import connected_components
+
     from src.regions import contiguity_graph, sample_partitions
 
     checks = []
@@ -906,7 +946,6 @@ def ascertainment_checks(df, coords, n_null=1000, n_boot=1000):
     sel = np.flatnonzero(valid_year)
     recent_dried = recent[sel].astype(float)
     observed = icc1(recent_dried, ward[sel])
-    all_ward_codes = ward
     null_families = {
         "rotated matched grids": rotated_grids(coords, len(np.unique(ward)), n_null, X10_SEEDS["grid"]),
         "contiguous size-matched regions": sample_partitions(coords, ward, n_null, X10_SEEDS["district"]),
@@ -1158,7 +1197,8 @@ def grid_fe_survival(df, coords, n_shift=10):
 
 
 ALL = ["X0", "X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8", "X9", "X10", "X11", "X12", "X13", "X14", "X15",
-       "X16", "X17", "X18", "X19", "X20", "X21", "X22", "X23", "X24", "X25", "X26", "X27", "X28"]
+       "X16", "X17", "X18", "X19", "X20", "X21", "X22", "X23", "X24", "X25", "X26", "X27", "X28", "X29", "X30",
+       "X31", "X32", "X33", "X34"]
 
 
 # ----------------------------------------------------------------------------- X10
@@ -1192,7 +1232,12 @@ def _null_stats(obs, null):
 
 
 def strengthened_nulls(df, coords, n=X10_N):
-    from src.regions import contiguity_graph, partition_diagnostics, sample_partitions, verify
+    from src.regions import (
+        contiguity_graph,
+        partition_diagnostics,
+        sample_partitions,
+        verify,
+    )
     from src.unsupervised import env_matrix
     rows, diag = [], []
     subsets = {"all sources": np.ones(len(df), bool), "springs only": (df["Source Type_encoded"] == 0).to_numpy()}
@@ -1298,6 +1343,9 @@ def fold_variation(df):
               test_prevalence=("test_prevalence", "mean")).reset_index().rename(columns={"fold": "municipality"}))
     b.to_csv(METRICS / "x11_lomo_by_municipality.csv", index=False)
     preds = pd.read_parquet(PRED / "test_predictions_main.parquet")
+    forest = METRICS / "x17_random_forest_oof.parquet"
+    if forest.exists():
+        preds = pd.concat([preds, pd.read_parquet(forest)], ignore_index=True)
     meta = df.set_index("id")
     preds = preds.assign(ward=pd.Series(_ward(df), index=df.id).reindex(preds.id).to_numpy(),
                          spring=(meta["Source Type_encoded"].reindex(preds.id) == 0).to_numpy())
@@ -1364,7 +1412,7 @@ def _block_jackknife_icc_difference(y, units_a, units_b, blocks, icc=icc1):
     n = len(left_out)
     se = np.sqrt((n - 1) / n * ((left_out - left_out.mean()) ** 2).sum())
     return {"difference": estimate, "se": se, "ci_low": estimate - 1.96 * se, "ci_high": estimate + 1.96 * se,
-            "p_one_sided": float(stats.norm.sf(estimate / se)), "n_blocks": n}
+            "p_one_sided": float(stats.norm.sf(estimate / se)) if se > 0 else float("nan"), "n_blocks": n}
 
 
 def matched_count_contrast(df, coords, n_null=1000, n_boot=1000):
@@ -1547,7 +1595,8 @@ def joint_model_collinearity(df, n_boot=300):
     with a one-covariate-at-a-time estimate. A design summary records the rank of the covariate matrix: the
     land-cover fractions sum to one and the land-use indicators are exhaustive, so the joint model is identified
     only through its ridge penalty."""
-    from src.drivers_analysis import SEED as DRIVERS_SEED, _fit
+    from src.drivers_analysis import SEED as DRIVERS_SEED
+    from src.drivers_analysis import _fit
     joint = pd.read_csv(METRICS / "dr_pooled_vs_within_ward.csv")
     joint = joint[joint.model.str.startswith("within ward")].set_index("term")
     cols = explanatory_columns(df)
@@ -1676,6 +1725,7 @@ def full_rank_sensitivity(df, coords, n_null=X10_N):
 # ----------------------------------------------------------------------------- X28
 def _latent_null(v, parts, offset=None, n_jobs=12):
     from joblib import Parallel, delayed
+
     from src.latent_icc import latent_icc
     if offset is None:
         return [latent_icc(v, p) for p in parts]
@@ -1776,6 +1826,762 @@ def latent_scale_icc(df, coords, n_null=X10_N, n_pop=200):
     return out
 
 
+# ----------------------------------------------------------------------------- X29
+def _ward_statistics(y, units, S, pairs, catchment_same):
+    """Ward ICC, MEM-conditioned unit fraction and pair-model same-unit term of one outcome for one partition."""
+    from src.spatial_analysis import _adj_r2
+    i, j, log_d = pairs
+    W = pd.get_dummies(pd.Series(units).astype(str), drop_first=True, dtype=float).to_numpy()
+    r2_s = _adj_r2(S, y)
+    conc = (y[i] == y[j]).astype(int)
+    same = (units[i] == units[j]).astype(int)
+    return (icc1(y.astype(float), units), _adj_r2(np.hstack([S, W]), y) - r2_s,
+            _pair_coef(catchment_same, same, log_d, conc)[1])
+
+
+def _one_simulation(seed, coords, length_m, ward_sd, ward_codes, prevalence, S, pairs, catchment_same, nulls):
+    from scipy.optimize import brentq
+    from scipy.special import expit
+    rng = np.random.default_rng(seed)
+    n_features = 128
+    frequencies = rng.normal(size=(2, n_features)) / length_m
+    phase = rng.uniform(0, 2 * np.pi, n_features)
+    latent = np.sqrt(2 / n_features) * np.cos(coords @ frequencies + phase).sum(axis=1)
+    latent = latent + rng.normal(0, ward_sd, ward_codes.max() + 1)[ward_codes]
+    intercept = brentq(lambda a: expit(a + latent).mean() - prevalence, -20, 20)
+    y = rng.binomial(1, expit(intercept + latent))
+    observed = _ward_statistics(y, ward_codes, S, pairs, catchment_same)
+    out = []
+    for family, parts in nulls.items():
+        null = np.array([_ward_statistics(y, p, S, pairs, catchment_same) for p in parts])
+        for k, stat in enumerate(["ward ICC", "ward beyond space (MEM fraction)", "pair same-ward term"]):
+            out.append({"family": family, "statistic": stat, "observed": observed[k],
+                        "p": (int((null[:, k] >= observed[k]).sum()) + 1) / (len(parts) + 1)})
+    return out
+
+
+def calibrate_other_ward_statistics(df, coords, n_sim=60, n_null=50, n_jobs=12):
+    """Rejection rates of the ward ICC, the MEM-conditioned ward fraction and the pair-model ward term under
+    simulated spatial fields with and without a ward random effect (extends X21)."""
+    from joblib import Parallel, delayed
+
+    from src.regions import sample_partitions
+    from src.spatial_analysis import mem_eigenvectors
+    ward = _ward(df)
+    ward_codes = pd.factorize(ward)[0]
+    _, S = mem_eigenvectors(coords)
+    i, j, dist, _ = _pair_design(df, coords)
+    catch = df.catch_T2p0.to_numpy()
+    pairs, catchment_same = (i, j, np.log(dist)), (catch[i] == catch[j]).astype(int)
+    nulls = {"rotated matched grids": [np.asarray(g) for g in rotated_grids(coords, len(np.unique(ward)), n_null, SEED + 91)],
+             "contiguous size-matched regions": [np.asarray(g) for g in sample_partitions(coords, ward, 1000, X10_SEEDS["district"])[:n_null]],
+             "municipality-nested regions": [np.asarray(g) for g in sample_partitions(
+                 coords, ward, 1000, X10_SEEDS["nested"], kind="nested", groups=df.municipality.to_numpy())[:n_null]]}
+    prevalence = float(df.target_dried.mean())
+    seeds = np.random.SeedSequence(SEED + 29)
+    rows = []
+    for length_m in [500.0, 2000.0, 8000.0]:
+        for ward_sd in [0.0, 0.75]:
+            children = seeds.spawn(n_sim)
+            sims = Parallel(n_jobs=n_jobs)(delayed(_one_simulation)(
+                int(c.generate_state(1)[0]), coords, length_m, ward_sd, ward_codes, prevalence, S, pairs,
+                catchment_same, nulls) for c in children)
+            sims = pd.DataFrame([r for s in sims for r in s])
+            for (family, stat), g in sims.groupby(["family", "statistic"]):
+                k = int((g.p <= .05).sum())
+                lo = 0.0 if k == 0 else stats.beta.ppf(.025, k, n_sim - k + 1)
+                hi = 1.0 if k == n_sim else stats.beta.ppf(.975, k + 1, n_sim - k)
+                rows.append({"statistic": stat, "spatial_length_m": length_m, "ward_effect_sd_logit": ward_sd,
+                             "null_family": family, "n_simulations": n_sim, "n_null_partitions": n_null,
+                             "rejection_rate": k / n_sim, "rejection_ci_low": lo, "rejection_ci_high": hi})
+            logger.info(f"X29 length {length_m:.0f} m, ward sd {ward_sd}: done")
+    out = pd.DataFrame(rows)
+    out.to_csv(METRICS / "x29_statistic_calibration.csv", index=False)
+    observed_mem_fraction(df, coords, S)
+    return out
+
+
+def observed_mem_fraction(df, coords, S=None, n_null=X10_N):
+    """Ward beyond space on the observed outcome: adjR2(base + MEM + unit) - adjR2(base + MEM), for the wards and
+    for 1,000 rotated grids, with base = nothing or the 65 environmental covariates."""
+    from joblib import Parallel, delayed
+
+    from src.spatial_analysis import _adj_r2, mem_eigenvectors
+    if S is None:
+        _, S = mem_eigenvectors(coords)
+    y = df.target_dried.to_numpy()
+    ward = _ward(df)
+    cols = explanatory_columns(df)
+    E = StandardScaler().fit_transform(df[cols].fillna(df[cols].median()).to_numpy(float))
+    grids = rotated_grids(coords, len(np.unique(ward)), n_null, SEED + 92)
+
+    def fraction(base, units):
+        W = pd.get_dummies(pd.Series(units).astype(str), drop_first=True, dtype=float).to_numpy()
+        return _adj_r2(np.hstack([base, W]), y) - _adj_r2(base, y)
+
+    rows = []
+    for label, base in [("space only (250 MEMs)", S), ("space and 65 environmental covariates", np.hstack([E, S]))]:
+        obs = fraction(base, ward)
+        null = Parallel(n_jobs=12)(delayed(fraction)(base, np.asarray(g)) for g in grids)
+        rows.append({"conditioning": label, "null": "rotated matched grids", **_null_stats(obs, null)})
+        logger.info(f"X29 observed MEM fraction | {label}: {obs:.4f}")
+    out = pd.DataFrame(rows)
+    out.to_csv(METRICS / "x29_observed_mem_fraction.csv", index=False)
+    return out
+
+
+# ----------------------------------------------------------------------------- X30
+# One allocation rule for every verification design (X30 and X33). Each ward receives
+# m_w = max(2, round(b * N_w)) visits; the mixed design takes m_top = min(m_w - 2, round(0.75 m_w)) of them from the
+# ward's top scores and m_rand = m_w - m_top >= 2 at random from the rest, so every source has a positive inclusion
+# probability and each ward's random stratum supports an unbiased variance estimate. District-wide designs are given
+# the same total number of visits, sum_w m_w, so that all designs are compared at equal cost.
+MIN_WARD_VISITS = 2
+TOP_SHARE = 0.75
+MIXED_DESIGN = "mixed within ward (3/4 top, >= 2 random)"
+
+
+def ward_visits(n_w, budget):
+    return min(int(n_w), max(MIN_WARD_VISITS, int(round(budget * n_w))))
+
+
+def mixed_split(m):
+    m_top = max(0, min(m - MIN_WARD_VISITS, int(round(TOP_SHARE * m))))
+    return m_top, m - m_top
+
+
+def verification_allocation(df, budget=0.10):
+    """Compare ways of choosing a field-verification sample of `budget` x n sources (see the X30 docstring)."""
+    ward = pd.Series(_ward(df), index=df.id)
+    y = df.set_index("id").target_dried.astype(int)
+    base = float(y.mean())
+    k = int(sum(ward_visits(n, budget) for n in ward.value_counts()))
+    top_wards = set(y.groupby(ward).mean().sort_values(ascending=False).index[:10])
+    n_wards = ward.nunique()
+    main = pd.read_parquet(PRED / "test_predictions_main.parquet")
+    forest = METRICS / "x17_random_forest_oof.parquet"
+    if forest.exists():
+        main = pd.concat([main, pd.read_parquet(forest)], ignore_index=True)
+    leaky = pd.read_parquet(PRED / "test_predictions_features.parquet")
+    scored = pd.concat([
+        main[(main.feature_set == "env_hydro") & (main.buffer_m == 0) & main.model.isin(TABULAR)].assign(kind="leak-free"),
+        leaky[leaky.feature_set == "leaky_reference"].assign(kind="leaky reference")], ignore_index=True)
+
+    def describe(sel_ids, strategy, model, seed):
+        sel = pd.Index(sel_ids)
+        w = ward.loc[sel]
+        return {"strategy": strategy, "model": model, "seed": seed, "n_selected": len(sel),
+                "share_recorded_dried": float(y.loc[sel].mean()), "lift": float(y.loc[sel].mean()) / base,
+                "wards_with_no_selection": int(n_wards - w.nunique()),
+                "share_from_top10_wards": float(w.isin(top_wards).mean())}
+
+    rows = []
+    rng = np.random.default_rng(SEED + 30)
+    for _ in range(200):
+        rows.append(describe(rng.choice(y.index, k, replace=False), "random", "-", -1))
+    for (kind, model, seed), g in scored.groupby(["kind", "model", "seed"]):
+        s = g.set_index("id").p
+        label = "district-wide top 10%" + (" (leaky reference)" if kind == "leaky reference" else "")
+        rows.append(describe(s.sort_values(ascending=False).index[:k], label, model, seed))
+        if kind == "leak-free":
+            within = [grp.sort_values(ascending=False).index[:ward_visits(len(grp), budget)]
+                      for _, grp in s.groupby(ward.loc[s.index].to_numpy())]
+            rows.append(describe(np.concatenate(within), "top 10% within each ward", model, seed))
+    draws = pd.DataFrame(rows)
+    out = (draws.groupby(["strategy", "model"])
+           .agg(n_draws=("seed", "size"), n_selected=("n_selected", "mean"),
+                share_recorded_dried=("share_recorded_dried", "mean"), share_sd=("share_recorded_dried", "std"),
+                lift=("lift", "mean"), wards_with_no_selection=("wards_with_no_selection", "mean"),
+                share_from_top10_wards=("share_from_top10_wards", "mean"))
+           .reset_index())
+    out.insert(2, "base_rate", base)
+    out.to_csv(METRICS / "x30_verification_allocation.csv", index=False)
+    verification_design_scan(df)
+    return out
+
+
+def verification_design_scan(df, budgets=(0.05, 0.10, 0.20)):
+    """Yield of recorded-dried sources and ward coverage for four sample designs at three budgets (leak-free
+    env_hydro out-of-fold scores of the three tabular models, five seeds), all under the shared allocation rule."""
+    ward = pd.Series(_ward(df), index=df.id)
+    y = df.set_index("id").target_dried.astype(int)
+    main = pd.read_parquet(PRED / "test_predictions_main.parquet")
+    forest = METRICS / "x17_random_forest_oof.parquet"
+    if forest.exists():
+        main = pd.concat([main, pd.read_parquet(forest)], ignore_index=True)
+    scored = main[(main.feature_set == "env_hydro") & (main.buffer_m == 0) & main.model.isin(TABULAR)]
+    rows = []
+    for (model, seed), g in scored.groupby(["model", "seed"]):
+        s = g.set_index("id").p
+        groups = list(s.groupby(ward.loc[s.index].to_numpy()))
+        rng = np.random.default_rng(SEED + 31 + int(seed))
+        for budget in budgets:
+            k = int(sum(ward_visits(len(grp), budget) for _, grp in groups))
+            designs = {"district-wide top scores": s.sort_values(ascending=False).index[:k]}
+            top, mixed, strat = [], [], []
+            for _, grp in groups:
+                m = ward_visits(len(grp), budget)
+                ranked = grp.sort_values(ascending=False).index
+                top.append(ranked[:m])
+                m_top, m_rand = mixed_split(m)
+                rest = ranked[m_top:]
+                mixed.append(ranked[:m_top].append(pd.Index(rng.choice(rest, m_rand, replace=False))))
+                strat.append(pd.Index(rng.choice(grp.index, m, replace=False)))
+            designs["top scores within each ward"] = np.concatenate(top)
+            designs[MIXED_DESIGN] = np.concatenate(mixed)
+            designs["random within each ward"] = np.concatenate(strat)
+            for name, sel in designs.items():
+                sel = pd.Index(sel)
+                visits = ward.loc[sel].value_counts().reindex(ward.unique(), fill_value=0)
+                rows.append({"budget": budget, "design": name, "model": model, "seed": seed, "n_selected": len(sel),
+                             "share_recorded_dried": float(y.loc[sel].mean()),
+                             "wards_with_no_selection": int((visits == 0).sum()),
+                             "visits_per_ward_min": int(visits.min()), "visits_per_ward_max": int(visits.max())})
+    draws = pd.DataFrame(rows)
+    out = (draws.groupby(["budget", "design"])
+           .agg(n_selected=("n_selected", "mean"), share_recorded_dried=("share_recorded_dried", "mean"),
+                share_min=("share_recorded_dried", "min"), share_max=("share_recorded_dried", "max"),
+                wards_with_no_selection=("wards_with_no_selection", "mean"),
+                visits_per_ward_min=("visits_per_ward_min", "min"), visits_per_ward_max=("visits_per_ward_max", "max"))
+           .reset_index())
+    out.insert(2, "base_rate", float(y.mean()))
+    out.to_csv(METRICS / "x30_verification_design_scan.csv", index=False)
+    return out
+
+
+# ----------------------------------------------------------------------------- X31
+def _x31_nc_adj_r2(X, y):
+    """Adjusted McFadden pseudo-R2 via Newton-Cholesky unpenalised logistic regression."""
+    from scipy.special import xlogy
+
+    if X is None or X.shape[1] == 0:
+        return 0.0
+    m = LogisticRegression(C=1e6, solver="newton-cholesky", max_iter=100).fit(X, y)
+    p = np.clip(m.predict_proba(X)[:, 1], 1e-12, 1 - 1e-12)
+    ll = float(np.sum(xlogy(y, p) + xlogy(1 - y, 1 - p)))
+    pb = float(y.mean())
+    ll0 = len(y) * (pb * np.log(pb) + (1 - pb) * np.log(1 - pb))
+    return float(1.0 - (ll - X.shape[1]) / ll0)
+
+
+def _x31_fit_base(B, y):
+    """Unpenalised (tiny C=1e6 ridge) logistic MLE on intercept-augmented baseline matrix B via Newton-Cholesky."""
+    from scipy.linalg import cho_factor, cho_solve
+    from scipy.special import expit
+
+    p_dim = B.shape[1]
+    b = np.zeros(p_dim)
+    reg = 1e-6 * np.ones(p_dim)
+    reg[0] = 0.0
+    reg_diag = np.diag(reg)
+
+    def obj(eta, bb):
+        ll = np.sum(y * (-np.logaddexp(0.0, -eta)) + (1.0 - y) * (-np.logaddexp(0.0, eta)))
+        return float(ll - 0.5 * 1e-6 * np.sum(bb[1:] ** 2))
+
+    eta = B @ b
+    cur = obj(eta, b)
+    for _ in range(25):
+        p = expit(eta)
+        w = np.maximum(p * (1.0 - p), 1e-12)
+        g = B.T @ (y - p) - reg * b
+        Bw = B * np.sqrt(w)[:, None]
+        H = Bw.T @ Bw + reg_diag
+        step = cho_solve(cho_factor(H, check_finite=False), g, check_finite=False)
+        d_eta = B @ step
+        scale = 1.0
+        eta_c = eta
+        cand = cur
+        while scale > 1e-4:
+            eta_c = eta + scale * d_eta
+            cand = obj(eta_c, b + scale * step)
+            if cand >= cur - 1e-9:
+                break
+            scale *= 0.5
+        b = b + scale * step
+        eta = eta_c
+        if abs(cand - cur) < 1e-3:
+            cur = cand
+            break
+        cur = cand
+    p = expit(eta)
+    w0 = np.maximum(p * (1.0 - p), 1e-12)
+    B_w0 = B * w0[:, None]
+    Bw0 = B * np.sqrt(w0)[:, None]
+    HBB0 = Bw0.T @ Bw0 + reg_diag
+    ll = float(np.sum(y * (-np.logaddexp(0.0, -eta)) + (1.0 - y) * (-np.logaddexp(0.0, eta))))
+    pb = float(y.mean())
+    ll0 = len(y) * (pb * np.log(pb) + (1.0 - pb) * np.log(1.0 - pb))
+    adj_r2 = float(1.0 - (ll - (p_dim - 1)) / ll0)
+    return b, adj_r2, eta, w0, B_w0, HBB0
+
+
+def _x31_irls_adj_r2(B, y, W_sp, b0, eta0, w0, B_w0, HBB0, ll0):
+    """Exact log-likelihood Schur-preconditioned ascent MLE warm-started from (b0, H0) for sparse W_sp."""
+    from scipy.linalg import cho_factor, cho_solve
+    from scipy.special import expit
+
+    b = b0.copy()
+    p_dim = B.shape[1]
+    n_grp_m1 = W_sp.shape[1]
+    a = np.zeros(n_grp_m1)
+    regB = 1e-6 * np.ones(p_dim)
+    regB[0] = 0.0
+
+    HBW0 = (W_sp.T @ B_w0).T
+    d0 = np.maximum(W_sp.T @ w0 + 1e-6, 1e-8)
+    invD_HBWT = HBW0 / d0[None, :]
+    cf = cho_factor(HBB0 - invD_HBWT @ HBW0.T, check_finite=False)
+
+    def obj(eta, bb, aa):
+        ll = np.sum(y * (-np.logaddexp(0.0, -eta)) + (1.0 - y) * (-np.logaddexp(0.0, eta)))
+        return float(ll - 0.5 * 1e-6 * (np.sum(bb[1:] ** 2) + np.sum(aa ** 2)))
+
+    eta = eta0.copy()
+    cur = obj(eta, b, a)
+    for _ in range(40):
+        r = y - expit(eta)
+        gB = B.T @ r - regB * b
+        gW = W_sp.T @ r - 1e-6 * a
+        invD_gW = gW / d0
+        db = cho_solve(cf, gB - HBW0 @ invD_gW, check_finite=False)
+        da = invD_gW - (db @ invD_HBWT)
+        d_eta = B @ db + W_sp @ da
+        scale = 1.0
+        eta_c = eta
+        cand = cur
+        while scale > 1e-5:
+            eta_c = eta + scale * d_eta
+            cand = obj(eta_c, b + scale * db, a + scale * da)
+            if cand >= cur - 1e-9:
+                break
+            scale *= 0.5
+        b = b + scale * db
+        a = a + scale * da
+        eta = eta_c
+        if abs(cand - cur) < 2e-3:
+            cur = cand
+            break
+        cur = cand
+    ll = float(np.sum(y * (-np.logaddexp(0.0, -eta)) + (1.0 - y) * (-np.logaddexp(0.0, eta))))
+    return float(1.0 - (ll - (p_dim - 1 + n_grp_m1)) / ll0)
+
+
+def _x31_grid_fraction(B, y, b0, eta0, w0, B_w0, HBB0, r_base, ll0, W_sp):
+    from threadpoolctl import threadpool_limits
+
+    with threadpool_limits(limits=1, user_api="blas"):
+        return _x31_irls_adj_r2(B, y, W_sp, b0, eta0, w0, B_w0, HBB0, ll0) - r_base
+
+
+def _x31_one_sim(seed, coords, l_par, l_perp, angle_deg, ward_sd, ward_codes, prevalence, B_S, B_ES, W_ward_sp,
+                 W_grids, env_signal):
+    from scipy.optimize import brentq
+    from scipy.special import expit
+    from threadpoolctl import threadpool_limits
+
+    with threadpool_limits(limits=1, user_api="blas"):
+        rng = np.random.default_rng(seed)
+        n_features = 128
+        theta = np.deg2rad(angle_deg)
+        rot = np.array([[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]])
+        c_rot = (coords - coords.mean(0)) @ rot.T
+        freq = np.vstack([rng.normal(size=n_features) / l_par, rng.normal(size=n_features) / l_perp])
+        phase = rng.uniform(0, 2 * np.pi, n_features)
+        latent = np.sqrt(2 / n_features) * np.cos(c_rot @ freq + phase).sum(axis=1)
+        if env_signal is not None:
+            latent = latent + env_signal
+        if ward_sd > 0:
+            latent = latent + rng.normal(0, ward_sd, ward_codes.max() + 1)[ward_codes]
+        intercept = brentq(lambda a: expit(a + latent).mean() - prevalence, -20, 20)
+        y = rng.binomial(1, expit(intercept + latent)).astype(float)
+
+        pb = float(y.mean())
+        ll0 = len(y) * (pb * np.log(pb) + (1.0 - pb) * np.log(1.0 - pb))
+        bs, r_s, etas, w0s, Bw0s, HBBs = _x31_fit_base(B_S, y)
+        bes, r_es, etaes, w0es, Bw0es, HBBes = _x31_fit_base(B_ES, y)
+        obs_icc = icc1(y, ward_codes)
+        obs_mem = _x31_irls_adj_r2(B_S, y, W_ward_sp, bs, etas, w0s, Bw0s, HBBs, ll0) - r_s
+        obs_es = _x31_irls_adj_r2(B_ES, y, W_ward_sp, bes, etaes, w0es, Bw0es, HBBes, ll0) - r_es
+
+        null_icc, null_mem, null_es = [], [], []
+        for g, W_g_sp in W_grids:
+            null_icc.append(icc1(y, g))
+            null_mem.append(_x31_irls_adj_r2(B_S, y, W_g_sp, bs, etas, w0s, Bw0s, HBBs, ll0) - r_s)
+            null_es.append(_x31_irls_adj_r2(B_ES, y, W_g_sp, bes, etaes, w0es, Bw0es, HBBes, ll0) - r_es)
+
+        n_p = len(W_grids) + 1
+        return {
+            "ward ICC": (int((np.asarray(null_icc) >= obs_icc).sum()) + 1) / n_p,
+            "ward beyond space (MEM fraction)": (int((np.asarray(null_mem) >= obs_mem).sum()) + 1) / n_p,
+            "ward beyond space + 62 covariates": (int((np.asarray(null_es) >= obs_es).sum()) + 1) / n_p,
+        }
+
+
+def calibrate_adjusted_and_anisotropic(df, coords, n_sim=60, n_null=50, n_jobs=15):
+    """Extend X29 calibration to covariate-adjusted R2_ESW - R2_ES, env+spatial fields, and 3:1 anisotropic fields."""
+    from joblib import Parallel, delayed
+    from scipy.sparse import csr_matrix
+
+    from src.features import full_rank_columns
+    from src.spatial_analysis import mem_eigenvectors
+
+    n = len(df)
+    ward = _ward(df)
+    ward_codes = pd.factorize(ward)[0]
+    _, S = mem_eigenvectors(coords)
+    cols = full_rank_columns(df)
+    E = StandardScaler().fit_transform(df[cols].fillna(df[cols].median()).to_numpy(float))
+    B_S = np.column_stack([np.ones(n), S])
+    B_ES = np.column_stack([np.ones(n), E, S])
+    y_obs = df.target_dried.to_numpy().astype(float)
+    fit_e = LogisticRegression(C=1.0, max_iter=5000).fit(E, y_obs)
+    lin_e = fit_e.decision_function(E)
+    env_signal_std = 0.6 * (lin_e - lin_e.mean()) / max(lin_e.std(), 1e-8)
+
+    def to_sparse_dummy(u):
+        codes = pd.factorize(np.asarray(u))[0]
+        return csr_matrix((np.ones(n), (np.arange(n), codes)), shape=(n, int(codes.max()) + 1))[:, 1:]
+
+    W_ward_sp = to_sparse_dummy(ward_codes)
+    grids = rotated_grids(coords, len(np.unique(ward)), n_null, SEED + 91)
+    W_grids = [(np.asarray(g), to_sparse_dummy(g)) for g in grids]
+    prevalence = float(y_obs.mean())
+
+    aniso_long, aniso_short = 2000.0 * np.sqrt(3.0), 2000.0 / np.sqrt(3.0)
+    # coords are (east, north); c_rot = R(theta) c puts the long correlation length along (cos t, -sin t), i.e. a
+    # compass bearing of 90 + theta: theta = 120 gives a NNE-SSW long axis (across the WNW-ESE Himalayan strike) and
+    # theta = 30 a WNW-ESE long axis (along strike). Labels name the long axis; the seeds follow scenario order.
+    scenarios = [
+        ("isotropic", 500.0, 500.0, 0.0, None),
+        ("isotropic", 2000.0, 2000.0, 0.0, None),
+        ("isotropic", 8000.0, 8000.0, 0.0, None),
+        ("isotropic + covariate signal", 2000.0, 2000.0, 0.0, env_signal_std),
+        ("anisotropic 3:1 (long axis NNE-SSW, across strike)", aniso_long, aniso_short, 120.0, None),
+        ("anisotropic 3:1 (long axis WNW-ESE, along strike)", aniso_long, aniso_short, 30.0, None),
+    ]
+
+    seeds = np.random.SeedSequence(SEED + 31)
+    rows = []
+    for field_type, l_par, l_perp, angle_deg, esig in scenarios:
+        for ward_sd in (0.0, 0.75):
+            children = seeds.spawn(n_sim)
+            sims = Parallel(n_jobs=n_jobs)(
+                delayed(_x31_one_sim)(
+                    int(c.generate_state(1)[0]), coords, l_par, l_perp, angle_deg, ward_sd, ward_codes,
+                    prevalence, B_S, B_ES, W_ward_sp, W_grids, esig
+                )
+                for c in children
+            )
+            sim_df = pd.DataFrame(sims)
+            for stat in sim_df.columns:
+                k = int((sim_df[stat] <= 0.05).sum())
+                lo = 0.0 if k == 0 else float(stats.beta.ppf(0.025, k, n_sim - k + 1))
+                hi = 1.0 if k == n_sim else float(stats.beta.ppf(0.975, k + 1, n_sim - k))
+                rows.append({
+                    "field_type": field_type,
+                    "length_parallel_m": round(l_par, 1),
+                    "length_perp_m": round(l_perp, 1),
+                    "angle_deg": angle_deg,
+                    "ward_effect_sd_logit": ward_sd,
+                    "statistic": stat,
+                    "null_family": "rotated matched grids",
+                    "n_simulations": n_sim,
+                    "n_null_partitions": n_null,
+                    "rejection_rate": k / n_sim,
+                    "rejection_ci_low": lo,
+                    "rejection_ci_high": hi,
+                })
+            logger.info(f"X31 {field_type} L=({l_par:.0f},{l_perp:.0f}) ward_sd={ward_sd}: done")
+    out = pd.DataFrame(rows)
+    out.to_csv(METRICS / "x31_calibration_extensions.csv", index=False)
+
+    # Also verify observed increments against the full 1,000 rotated grids of X29 under the same estimator
+    grids_obs = rotated_grids(coords, len(np.unique(ward)), X10_N, SEED + 92)
+    W_grids_obs = [to_sparse_dummy(g) for g in grids_obs]
+    pb = float(y_obs.mean())
+    ll0_obs = n * (pb * np.log(pb) + (1.0 - pb) * np.log(1.0 - pb))
+    obs_rows = []
+    for label, B_mat in [("space only (250 MEMs, Schur-ascent)", B_S),
+                         ("space and 62 full-rank covariates (Schur-ascent)", B_ES)]:
+        b0, r_base, eta0, w0, B_w0, HBB0 = _x31_fit_base(B_mat, y_obs)
+        obs_val = _x31_irls_adj_r2(B_mat, y_obs, W_ward_sp, b0, eta0, w0, B_w0, HBB0, ll0_obs) - r_base
+        null_vals = Parallel(n_jobs=n_jobs)(
+            delayed(_x31_grid_fraction)(B_mat, y_obs, b0, eta0, w0, B_w0, HBB0, r_base, ll0_obs, W_sp)
+            for W_sp in W_grids_obs
+        )
+        obs_rows.append({"conditioning": label, "null": "rotated matched grids", **_null_stats(obs_val, null_vals)})
+    pd.DataFrame(obs_rows).to_csv(METRICS / "x31_observed_fullrank_check.csv", index=False)
+    return out
+
+
+# ----------------------------------------------------------------------------- X34
+def confirmatory_ward_tests(df, coords, n_null=X10_N, n_jobs=15):
+    """The calibrated statistic, computed once with the estimator validated in X31, for every test the paper reports:
+    ward variation beyond 250 Moran eigenvector maps (primary), and beyond the maps plus the 62 full-rank covariates
+    (secondary), for recorded wards on all sources and, as a boundary check, for recorded wards and official HRRP
+    polygon wards on the sources located inside a surveyed polygon. Each is compared with 1,000 rotated grids with as
+    many occupied cells as units; MEMs and grids are rebuilt for each source set."""
+    from joblib import Parallel, delayed
+    from scipy.sparse import csr_matrix
+
+    from src.boundaries import PALIKAS
+    from src.features import full_rank_columns
+    from src.spatial_analysis import mem_eigenvectors
+    from src.ward_polygons import load_official_wards, polygon_ward, recorded_key
+
+    y_all = df.target_dried.to_numpy().astype(float)
+    cols = full_rank_columns(df)
+    E_all = df[cols].fillna(df[cols].median()).to_numpy(float)
+    rec = recorded_key(df, PALIKAS)
+    poly = polygon_ward(df, load_official_wards())
+    located = np.array([p is not None for p in poly])
+    every = np.ones(len(df), bool)
+    sets = [("recorded ward", "all sources", every, rec),
+            ("recorded ward", "sources inside a surveyed HRRP ward polygon", located, rec),
+            ("official polygon ward (HRRP)", "sources inside a surveyed HRRP ward polygon", located, poly)]
+    rows = []
+    for k, (unit, sample, m, lab) in enumerate(sets):
+        c, y, units = coords[m], y_all[m], np.asarray(lab[m]).astype(str)
+        n = len(y)
+
+        def dummy(u, n=n):
+            codes = pd.factorize(np.asarray(u))[0]
+            return csr_matrix((np.ones(n), (np.arange(n), codes)), shape=(n, int(codes.max()) + 1))[:, 1:]
+
+        _, S = mem_eigenvectors(c)
+        E = StandardScaler().fit_transform(E_all[m])
+        W_unit = dummy(units)
+        # same grid seed as X29/X31 for the full source set, so the primary test reuses their reference draws
+        W_grids = [dummy(g) for g in rotated_grids(c, len(np.unique(units)), n_null, SEED + 92 + 10 * k)]
+        pb = float(y.mean())
+        ll0 = n * (pb * np.log(pb) + (1.0 - pb) * np.log(1.0 - pb))
+        for cond, B in [("space only (250 MEMs)", np.column_stack([np.ones(n), S])),
+                        ("space and 62 full-rank covariates", np.column_stack([np.ones(n), E, S]))]:
+            b0, r_base, eta0, w0, B_w0, HBB0 = _x31_fit_base(B, y)
+            obs = _x31_irls_adj_r2(B, y, W_unit, b0, eta0, w0, B_w0, HBB0, ll0) - r_base
+            null = Parallel(n_jobs=n_jobs)(
+                delayed(_x31_grid_fraction)(B, y, b0, eta0, w0, B_w0, HBB0, r_base, ll0, W) for W in W_grids)
+            rows.append({"unit": unit, "sample": sample, "n_sources": n, "n_units": len(np.unique(units)),
+                         "conditioning": cond, "null": "rotated matched grids", **_null_stats(obs, null)})
+            logger.info(f"X34 {unit} | {sample} | {cond}: {obs:.4f}")
+    out = pd.DataFrame(rows)
+    out.to_csv(METRICS / "x34_confirmatory_ward_tests.csv", index=False)
+    return out
+
+
+# ----------------------------------------------------------------------------- X32
+def official_ward_polygon_icc(df, coords, n_grid=1000, n_reg=200):
+    """Ward ICC and 10-NN graph connectivity using the official HRRP Nepal / HDX 135-ward polygons."""
+    from src.boundaries import PALIKAS
+    from src.latent_icc import latent_icc
+    from src.regions import contiguity_graph, sample_partitions, verify
+    from src.ward_polygons import load_official_wards, polygon_ward, recorded_key
+
+    y = df.target_dried.to_numpy().astype(float)
+    hrrp = load_official_wards()
+    rec = recorded_key(df, PALIKAS)
+    poly = polygon_ward(df, hrrp)
+    located = np.array([p is not None for p in poly])
+    inside = located & (rec == poly)
+
+    cols = explanatory_columns(df)
+    E = StandardScaler().fit_transform(df[cols].fillna(df[cols].median()).to_numpy(float))
+    fit = LogisticRegression(C=1.0, max_iter=10000).fit(E, y)
+    outcomes = {
+        "recorded drying": (y, None, y),
+        "residual after 65 environmental covariates": (y, fit.decision_function(E), y - fit.predict_proba(E)[:, 1]),
+    }
+    systems = [
+        ("official polygon ward (HRRP)", "sources inside a surveyed HRRP ward polygon", located, poly),
+        ("recorded ward", "sources inside a surveyed HRRP ward polygon", located, rec),
+        ("recorded ward", "sources inside their recorded HRRP ward polygon", inside, rec),
+    ]
+    rows, conn = [], []
+    for k, (unit, sample, m, lab) in enumerate(systems):
+        c, g = coords[m], np.asarray(lab[m]).astype(str)
+        grids = rotated_grids(c, len(np.unique(g)), n_grid, SEED + 160 + k)
+        regions = sample_partitions(c, g, n_reg, SEED + 170 + k)
+        for oname, (yv, offset, v) in outcomes.items():
+            obs = icc1(v[m], g)
+            row_base = {"unit": unit, "sample": sample, "n_sources": int(m.sum()), "n_units": len(np.unique(g)),
+                        "outcome": oname}
+            rows.append({**row_base, "scale": "observed", "null": "rotated matched grids",
+                         **_null_stats(obs, [icc1(v[m], p) for p in grids])})
+            rows.append({**row_base, "scale": "observed", "null": "contiguous size-matched regions",
+                         **_null_stats(obs, [icc1(v[m], p) for p in regions])})
+            if oname == "recorded drying":
+                lat_obs = latent_icc(yv[m], g, offset[m] if offset is not None else None)
+                rows.append({**row_base, "scale": "latent", "null": "rotated matched grids",
+                             **_null_stats(lat_obs, _latent_null(yv[m], grids, offset[m] if offset is not None else None))})
+        vv = verify(pd.factorize(g)[0], contiguity_graph(c))
+        conn.append({"unit": unit, "sample": sample, "n_units": vv["n_regions"],
+                     "units_not_connected_on_source_graph": vv["n_disconnected"]})
+        logger.info(f"X32 {unit} | {sample}: done")
+
+    blocks = grid_block_ids(coords, 8)[located]
+    jack = _block_jackknife_icc_difference(y[located], rec[located].astype(str), poly[located].astype(str), blocks)
+    diff = pd.DataFrame([{"contrast": "ICC: recorded ward - official HRRP polygon ward (same sources)",
+                          "interval": "delete-one-block jackknife", **jack}])
+    w = hrrp.to_crs(32645)
+    touch = [int(w.geometry.buffer(1).intersects(gm).sum() - 1) for gm in w.geometry]
+    conn.append({"unit": "official polygon ward (HRRP)", "sample": "ward polygons (physical geometries)",
+                 "n_units": len(w),
+                 "units_not_connected_on_source_graph": int(sum(gm.geom_type != "Polygon" for gm in w.geometry)),
+                 "median_polygon_neighbours": float(np.median(touch))})
+
+    out = pd.DataFrame(rows)
+    out.to_csv(METRICS / "x32_official_ward_polygon_icc.csv", index=False)
+    diff.to_csv(METRICS / "x32_official_ward_polygon_contrast.csv", index=False)
+    pd.DataFrame(conn).to_csv(METRICS / "x32_official_ward_connectivity.csv", index=False)
+    return out
+
+
+# ----------------------------------------------------------------------------- X33
+def verification_estimator_evaluation(df, budgets=(0.05, 0.10, 0.20), n_rep=10):
+    """Evaluate Horvitz-Thompson prevalence recovery, 95% CI coverage, and low-score FN estimation across designs."""
+    ward = pd.Series(_ward(df), index=df.id)
+    y = df.set_index("id").target_dried.astype(int)
+    main = pd.read_parquet(PRED / "test_predictions_main.parquet")
+    forest = METRICS / "x17_random_forest_oof.parquet"
+    if forest.exists():
+        main = pd.concat([main, pd.read_parquet(forest)], ignore_index=True)
+    scored = main[(main.feature_set == "env_hydro") & (main.buffer_m == 0) & main.model.isin(TABULAR)]
+
+    # Fixed ward and invariant score features to define reproducible ground-truth error regimes
+    ward_rate = y.groupby(ward).mean()
+    top15_wards = set(ward_rate.sort_values(ascending=False).index[:15])
+    is_top15_ward = ward.isin(top15_wards)
+    mean_score = scored.groupby("id").p.mean().reindex(y.index)
+    low_score_mask = mean_score < float(mean_score.median())
+
+    rows = []
+    N = len(y)
+    for seed_val in sorted(scored.seed.unique()):
+        rng_truth = np.random.default_rng(SEED + 330 + int(seed_val))
+        seed_models = scored[scored.seed == seed_val]
+        for regime in ("accurate recorded labels", "uniform survey mislabelling", "ward- and score-skewed mislabelling"):
+            for rep in range(n_rep):
+                if regime == "accurate recorded labels":
+                    z = y.copy()
+                elif regime == "uniform survey mislabelling":
+                    z_arr = y.to_numpy().copy()
+                    flip_fp = (z_arr == 1) & (rng_truth.random(N) < 0.15)
+                    flip_fn = (z_arr == 0) & (rng_truth.random(N) < 0.08)
+                    z_arr[flip_fp] = 0
+                    z_arr[flip_fn] = 1
+                    z = pd.Series(z_arr, index=y.index)
+                else:
+                    z_arr = y.to_numpy().copy()
+                    fp_p = np.where(is_top15_ward.loc[y.index], 0.30, 0.10)
+                    fn_p = np.where(low_score_mask.loc[y.index], 0.12, 0.04)
+                    flip_fp = (z_arr == 1) & (rng_truth.random(N) < fp_p)
+                    flip_fn = (z_arr == 0) & (rng_truth.random(N) < fn_p)
+                    z_arr[flip_fp] = 0
+                    z_arr[flip_fn] = 1
+                    z = pd.Series(z_arr, index=y.index)
+
+                true_rate = float(z.mean())
+                low_active = (y == 0) & low_score_mask
+                true_low_fn = float(z.loc[low_active].mean())
+                n_low_active = int(low_active.sum())
+
+                for model, grp_m in seed_models.groupby("model"):
+                    s = grp_m.set_index("id").p
+                    groups = list(s.groupby(ward.loc[s.index].to_numpy()))
+                    rng = np.random.default_rng(SEED + 3300 + int(seed_val) * 100 + rep)
+
+                    for budget in budgets:
+                        k = int(sum(ward_visits(len(grp), budget) for _, grp in groups))
+                        # 1. district-wide top (same total visits) & 2. top within ward
+                        sel_dw = s.sort_values(ascending=False).index[:k]
+                        sel_tw = np.concatenate([
+                            grp.sort_values(ascending=False).index[:ward_visits(len(grp), budget)]
+                            for _, grp in groups
+                        ])
+                        for dname, sel in [("district-wide top scores", sel_dw), ("top scores within each ward", pd.Index(sel_tw))]:
+                            sel = pd.Index(sel)
+                            sample_low = sel[low_active.loc[sel]]
+                            rows.append({
+                                "regime": regime, "budget": budget, "design": dname, "model": model,
+                                "seed": int(seed_val), "rep": rep, "n_selected": len(sel),
+                                "true_rate": true_rate, "yield_true_dried": float(z.loc[sel].mean()),
+                                "naive_rate_bias": float(z.loc[sel].mean()) - true_rate,
+                                "ht_estimable": 0.0, "ht_rate": np.nan, "ht_bias": np.nan, "ht_se": np.nan,
+                                "ht_ci95_covers": np.nan, "true_low_score_fn": true_low_fn,
+                                "low_score_fn_estimable": 0.0, "low_score_fn_est": np.nan, "low_score_fn_bias": np.nan,
+                                "n_low_score_active_sampled": int(len(sample_low)),
+                            })
+
+                        # 3-4. probability designs: mixed (m_rand >= 2) and random within each ward. Every ward's
+                        # random stratum has >= 2 draws, so the stratified SRSWOR variance is estimated exactly.
+                        for dname, mode in [(MIXED_DESIGN, "mixed"), ("random within each ward", "rand")]:
+                            sel_all, pi_all = [], []
+                            t_hat, var_exact = 0.0, 0.0
+                            for _, grp in groups:
+                                ranked = grp.sort_values(ascending=False).index
+                                m = ward_visits(len(ranked), budget)
+                                m_top, m_rand = (0, m) if mode == "rand" else mixed_split(m)
+                                top_idx, rem_idx = ranked[:m_top], ranked[m_top:]
+                                draw = pd.Index(rng.choice(rem_idx, m_rand, replace=False))
+                                M_w = len(rem_idx)
+                                pi_w = m_rand / M_w
+                                z_top = z.loc[top_idx].to_numpy(float)
+                                z_draw = z.loc[draw].to_numpy(float)
+                                t_hat += z_top.sum() + (M_w / m_rand) * z_draw.sum()
+                                if M_w > m_rand:
+                                    var_exact += (M_w ** 2) * (1.0 - m_rand / M_w) * float(np.var(z_draw, ddof=1)) / m_rand
+                                sel_all.append(top_idx.append(draw) if len(top_idx) else draw)
+                                pi_all.append(np.concatenate([np.ones(len(top_idx)), np.full(len(draw), pi_w)]))
+
+                            sel_idx = pd.Index(np.concatenate(sel_all))
+                            pi_vec = np.concatenate(pi_all)
+                            ht_rate = t_hat / N
+                            ht_se = float(np.sqrt(max(var_exact, 0.0)) / N)
+                            covers = float(abs(ht_rate - true_rate) <= 1.96 * ht_se)
+
+                            in_low = low_active.loc[sel_idx].to_numpy(bool)
+                            z_sel = z.loc[sel_idx].to_numpy(float)
+                            low_fn_ht = float(np.sum(z_sel[in_low] / pi_vec[in_low]) / n_low_active)
+
+                            rows.append({
+                                "regime": regime, "budget": budget, "design": dname, "model": model,
+                                "seed": int(seed_val), "rep": rep, "n_selected": len(sel_idx),
+                                "true_rate": true_rate, "yield_true_dried": float(z.loc[sel_idx].mean()),
+                                "naive_rate_bias": float(z.loc[sel_idx].mean()) - true_rate,
+                                "ht_estimable": 1.0, "ht_rate": ht_rate, "ht_bias": ht_rate - true_rate,
+                                "ht_se": ht_se, "ht_ci95_covers": covers, "true_low_score_fn": true_low_fn,
+                                "low_score_fn_estimable": 1.0, "low_score_fn_est": low_fn_ht,
+                                "low_score_fn_bias": low_fn_ht - true_low_fn,
+                                "n_low_score_active_sampled": int(in_low.sum()),
+                            })
+
+    raw = pd.DataFrame(rows)
+    out = (
+        raw.groupby(["regime", "budget", "design"])
+        .agg(
+            n_runs=("seed", "size"),
+            n_selected_mean=("n_selected", "mean"),
+            true_rate=("true_rate", "mean"),
+            yield_true_dried=("yield_true_dried", "mean"),
+            naive_rate_bias=("naive_rate_bias", "mean"),
+            ht_rate_mean=("ht_rate", "mean"),
+            ht_bias=("ht_bias", "mean"),
+            ht_rmse=("ht_bias", lambda v: float(np.sqrt(np.mean(np.square(v.dropna())))) if v.notna().any() else np.nan),
+            ht_se_mean=("ht_se", "mean"),
+            ht_ci95_coverage=("ht_ci95_covers", "mean"),
+            true_low_score_fn=("true_low_score_fn", "mean"),
+            low_score_fn_est_mean=("low_score_fn_est", "mean"),
+            low_score_fn_bias=("low_score_fn_bias", "mean"),
+            low_score_fn_rmse=("low_score_fn_bias", lambda v: float(np.sqrt(np.mean(np.square(v.dropna())))) if v.notna().any() else np.nan),
+            n_low_score_active_sampled=("n_low_score_active_sampled", "mean"),
+        )
+        .reset_index()
+    )
+    out.to_csv(METRICS / "x33_verification_estimator_eval.csv", index=False)
+    return out
+
+
 def run(only=None):
     only = only or ALL
     df = load_master()
@@ -1804,7 +2610,13 @@ def run(only=None):
              "X25": lambda: ascertainment_checks(df, coords),
              "X26": lambda: ward_polygon_icc(df, coords),
              "X27": lambda: full_rank_sensitivity(df, coords),
-             "X28": lambda: latent_scale_icc(df, coords)}
+             "X28": lambda: latent_scale_icc(df, coords),
+             "X29": lambda: calibrate_other_ward_statistics(df, coords),
+             "X30": lambda: verification_allocation(df),
+             "X31": lambda: calibrate_adjusted_and_anisotropic(df, coords),
+             "X32": lambda: official_ward_polygon_icc(df, coords),
+             "X33": lambda: verification_estimator_evaluation(df),
+             "X34": lambda: confirmatory_ward_tests(df, coords)}
     for k in only:
         logger.info(f"{k} ...")
         out = steps[k]()

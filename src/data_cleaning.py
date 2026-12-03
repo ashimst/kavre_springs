@@ -10,11 +10,12 @@ This module transforms the raw survey data (5,689 water sources) into a clean,
 standardized, analysis-ready dataset suitable for machine learning and GNN modeling.
 """
 
-import pandas as pd
-import numpy as np
 import json
 import logging
 from pathlib import Path
+
+import numpy as np
+import pandas as pd
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)

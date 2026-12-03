@@ -7,8 +7,8 @@ One-command reproduction of every number, table and figure in the paper and supp
      src/extract_osm_roads.py) and is not part of this script.
   1. Open GIS layers, downloaded once and cached in data/external: USGS ShakeMap/ComCat (src/seismic.py), the
      Copernicus GLO-30 DEM for flow routing and catchments (src/hydro_gis.py) and official palika boundaries
-     (src/boundaries.py; geoBoundaries / MoFAGA, versioned in data/processed/boundaries), and OpenStreetMap ward
-     polygons (src/ward_polygons.py; ODbL, versioned in data/processed/boundaries).
+     (src/boundaries.py; geoBoundaries / MoFAGA, versioned in data/processed/boundaries), and official HRRP plus
+     OpenStreetMap ward polygons (src/official_wards.py, src/ward_polygons.py, versioned in data/processed/boundaries).
   2. Leakage audit of all feature sets (aborts if a non-diagnostic set leaks).
   3. Predictive benchmark with standard models (skipped with --skip-benchmark; results are versioned).
   4. Spatial statistics and descriptive analyses.
@@ -19,8 +19,8 @@ One-command reproduction of every number, table and figure in the paper and supp
   8. Optional (--notebooks): build and execute the analysis notebooks.
 
 Usage:
-    python reproduce_all.py                   # everything, including the benchmark (~1 h on a laptop CPU)
-    python reproduce_all.py --skip-benchmark  # all analyses from the versioned benchmark results (~1 h)
+    python reproduce_all.py                   # everything, including the benchmark (about 1 h more)
+    python reproduce_all.py --skip-benchmark  # all analyses from the versioned benchmark results (several hours; X29 ~3 h)
     python reproduce_all.py --quick           # 1-seed smoke test of the benchmark (writes *_quick files only)
     python reproduce_all.py --skip-benchmark --notebooks
 """
@@ -54,18 +54,18 @@ def main():
     from src.assemble_master import run as assemble_master
     assemble_master()           # raw inventory -> master table (offline, from versioned covariate extractions)
 
-    from src.features import FEATURE_SETS, check_feature_set
     from src.dataset import load_master
+    from src.features import FEATURE_SETS, check_feature_set
+    from src.hydro_gis import build_hydro_gis_features
 
     # External, label-free GIS layers (cached downloads): USGS ShakeMap/ComCat and Copernicus DEM hydrology
     from src.seismic import build_seismic_features
-    from src.hydro_gis import build_hydro_gis_features
     build_seismic_features()
     build_hydro_gis_features()
     from src.boundaries import run as run_boundaries
     run_boundaries()            # official palika/district boundaries (versioned) and source-location agreement
     from src.ward_polygons import run as run_ward_polygons
-    run_ward_polygons()         # OpenStreetMap ward polygons (versioned) and recorded-ward agreement
+    run_ward_polygons()         # OSM and HRRP official ward polygons and recorded-ward agreement
 
     df = load_master()
     for fs in FEATURE_SETS:
@@ -82,16 +82,15 @@ def main():
         log.info(f"Quick smoke test finished in {time.time() - t0:.0f}s (outputs: *_quick files).")
         return
 
-    from src.spatial_mining import run_spatial_mining
-    from src.descriptive import run_descriptive
-    from src.unsupervised import run as run_unsupervised
-    from src.pattern_mining import run as run_pattern_mining
-    from src.robustness import run as run_robustness
-    from src.report import run_report
-
-    from src.spatial_analysis import run_all as run_spatial_analysis
     from src.catchment_analysis import run_all as run_catchment_analysis
+    from src.descriptive import run_descriptive
     from src.drivers_analysis import run as run_drivers
+    from src.pattern_mining import run as run_pattern_mining
+    from src.report import run_report
+    from src.robustness import run as run_robustness
+    from src.spatial_analysis import run_all as run_spatial_analysis
+    from src.spatial_mining import run_spatial_mining
+    from src.unsupervised import run as run_unsupervised
 
     run_spatial_mining()
     run_descriptive()
@@ -104,7 +103,7 @@ def main():
     from src.revision_experiments import run as run_revision
     run_revision()              # tier tests, within-ward AUC, placebo units, residual ward ICC, reversal FDR, ...
     from src.figures import run as run_figures
-    run_figures()               # the eight main figures, drawn from the result tables
+    run_figures()               # main, supplement and technical-report figures, drawn from result tables
     run_report()
     import subprocess
     if (PROJECT_ROOT / "paper/manuscript.tex").exists():   # the manuscript is kept locally, outside version control

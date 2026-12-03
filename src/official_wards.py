@@ -2,19 +2,19 @@
 Convert the HDX / HRRP 31-district ward boundary shapefile's Kavrepalanchok wards
 to WGS84 GeoJSON, matching the naming convention used in the frontend.
 
-Source: ward_boundary_31_districts/Ward_Boundary_31_Districts.shp
+Source: data/external/hrrp_wards/Ward_Boundary_31_Districts.shp (download from the HDX page below; not versioned)
   - Housing Recovery and Reconstruction Platform (HRRP) - Nepal, via HDX
   - https://data.humdata.org/dataset/administrative-boundaries-of-nepal/resource/79a65725-33d7-4021-9c44-dca73dd60fd7
   - CRS: Nepal MUTM Central 84 (Everest 1830 Definition)
   - 135 wards in KABHREPALANCHOK district, 13 palikas, all wards
 
-Usage: python convert_official_wards.py
+Usage (from the repository root): python -m src.official_wards
 """
 import json
 import sys
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -22,7 +22,7 @@ import geopandas as gpd
 import numpy as np
 from shapely.geometry import mapping
 
-SHP_FILE = PROJECT_ROOT / "ward_boundary_31_districts" / "Ward_Boundary_31_Districts.shp"
+SHP_FILE = PROJECT_ROOT / "data" / "external" / "hrrp_wards" / "Ward_Boundary_31_Districts.shp"
 OUT_FILE = PROJECT_ROOT / "data" / "processed" / "boundaries" / "kavre_wards_official.geojson"
 SIMPLIFY = 0.0003  # degrees, ~30m at this latitude
 

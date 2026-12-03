@@ -34,8 +34,8 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
-from src.features import explanatory_columns
 from src.dataset import coords_to_metric, load_master
+from src.features import explanatory_columns
 from src.spatial_analysis import _adj_r2, mem_eigenvectors
 from src.spatial_splits import grid_block_ids
 

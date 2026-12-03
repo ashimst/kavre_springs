@@ -1,0 +1,2 @@
+contrast,interval,difference,se,ci_low,ci_high,p_one_sided,n_blocks
+ICC: recorded ward - official HRRP polygon ward (same sources),delete-one-block jackknife,0.01742581086316028,0.006191284794510909,0.005290892665918897,0.029560729060401664,0.0024421190769919237,41
